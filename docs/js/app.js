@@ -171,6 +171,7 @@ function setupUI() {
   avatar.textContent = u[0].toUpperCase();
   avatar.className = 'user-avatar' + (CURRENT_USER.isDemo ? ' demo' : '');
   document.getElementById('demo-badge').style.display = CURRENT_USER.isDemo ? 'inline-flex' : 'none';
+  document.getElementById('demo-note').style.display = CURRENT_USER.isDemo ? 'block' : 'none';
 }
 
 function updateOrgSelector() {

@@ -44,6 +44,11 @@ Click **"Explore with Demo Account"** on the login screen. You'll get a fresh "A
 
 The demo account has full read/write access, add devices, run scans, edit anything. It resets on each login so you can experiment freely.
 
+
+## Demo data
+
+Demo data: the devices, users, scans and reports in the demo account are hardcoded samples that only show how the tool works. Every person, organisation and domain in them is fictional, and the hardware and software names only show the kind of data the tool tracks. An account you create holds only what you add or discover.
+
 ## Tech stack
 
 - **Pure HTML/CSS/JS**: zero build step, zero dependencies, zero backend
