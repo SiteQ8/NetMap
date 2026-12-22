@@ -2,146 +2,135 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NetMap — IT Asset Inventory</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='85'>🗺️</text></svg>">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetMap: an inventory of every device on your network</title>
+<meta name="description" content="NetMap keeps an inventory of devices, the software on them, their accounts and their networks. It lives in your browser and is sent nowhere.">
+<link rel="icon" type="image/svg+xml" href="about/mark.svg">
 <link rel="stylesheet" href="css/style.css">
+<meta property="og:image" content="https://siteq8.github.io/NetMap/about/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="about/guide.css">
 </head>
 <body>
 
-<!-- ═══ LOGIN SCREEN ═══ -->
-<div class="auth-screen" id="auth-screen">
-  <div class="auth-card">
-    <div class="auth-brand">
-      <div class="auth-logo">🗺️</div>
-      <div>
-        <div class="auth-brand-name">NetMap</div>
-        <div class="auth-brand-sub">IT Asset Inventory</div>
-      </div>
+<section class="auth-screen" id="auth-screen">
+  <div class="auth-in">
+    <a class="brand" href="./"><img src="about/mark.svg" width="44" height="44" alt="">NetMap</a>
+    <div>
+      <h1>An inventory of every device on your network</h1>
+      <p class="lead">Devices, the software on them, their accounts and their networks, with ready reports on what needs attention. It is kept in this browser and sent nowhere.</p>
     </div>
-    <div class="auth-tabs">
-      <div class="auth-tab on" data-auth-tab="signin">Sign In</div>
-      <div class="auth-tab" data-auth-tab="register">Create Account</div>
+    <button type="button" class="btn primary" onclick="loginDemo()">Open the demo account</button>
+    <div class="auth-own">
+      <h2>Or keep your own</h2>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab on" data-auth-tab="signin">Sign in</button>
+        <button type="button" class="auth-tab" data-auth-tab="register">Create an account</button>
+      </div>
+      <form id="auth-form">
+        <label class="field"><span>Username</span><input class="input" id="auth-username" autocomplete="username" required></label>
+        <label class="field"><span>Password</span><input class="input" id="auth-password" type="password" autocomplete="current-password" required minlength="4"></label>
+        <button type="submit" class="btn" id="auth-btn">Sign in</button>
+      </form>
+      <p class="auth-error" id="auth-error" role="alert"></p>
     </div>
-    <div class="auth-error" id="auth-error"></div>
-    <form id="auth-form">
-      <div class="auth-field">
-        <label class="auth-label">Username</label>
-        <input class="auth-input" id="auth-username" autocomplete="username" required>
-      </div>
-      <div class="auth-field">
-        <label class="auth-label">Password</label>
-        <input class="auth-input" id="auth-password" type="password" autocomplete="current-password" required minlength="4">
-      </div>
-      <button type="submit" class="auth-btn" id="auth-btn">Sign In</button>
-    </form>
-    <div class="auth-divider">or</div>
-    <button class="auth-demo-btn" onclick="loginDemo()">
-      <span>👁️</span>
-      <span>Explore with Demo Account</span>
-    </button>
-    <div class="auth-footer">
-      <strong>Local Database (IndexedDB)</strong>
-      All data is stored in your browser.<br>
-      Nothing is sent to any server.<br>
-      <a href="https://github.com/SiteQ8/NetMap" target="_blank">github.com/SiteQ8/NetMap</a>
+    <div class="auth-links">
+      <a class="link sq-l" href="about/"><span data-l="ar" lang="ar">عن الأداة</span><span data-l="en" lang="en">About</span></a>
+      <button type="button" class="link sq-l" data-tour><span data-l="ar" lang="ar">جولة</span><span data-l="en" lang="en">Tour</span></button>
+      <a class="link" href="https://github.com/SiteQ8/NetMap">Code on GitHub</a>
     </div>
   </div>
-</div>
+  <div class="auth-pic"><img src="about/shot-en.webp" width="1200" height="750" alt="The overview of the demo inventory: how many devices answer, what runs on them and which departments hold them"></div>
+</section>
 
-<!-- ═══ APP SHELL ═══ -->
 <div class="app" id="app">
-
   <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-logo">🗺️</div>
-      <div>
-        <div class="brand-name">NetMap</div>
-        <div class="brand-sub">v1.0 · Inventory</div>
-      </div>
-    </div>
-
-    <div class="org-selector">
-      <div class="org-label">Organization</div>
-      <div class="org-name" id="org-name">—</div>
-      <div class="org-meta" id="org-meta">—</div>
-    </div>
-
-    <div class="nav-section">
-      <div class="nav-label">Inventory</div>
-      <div class="nav-item active" data-view="dashboard"><span class="ico">▣</span>Dashboard</div>
-      <div class="nav-item" data-view="devices"><span class="ico">💻</span>Devices<span class="ct" id="nav-devices-ct">0</span></div>
-      <div class="nav-item" data-view="software"><span class="ico">📦</span>Software<span class="ct" id="nav-software-ct">0</span></div>
-      <div class="nav-item" data-view="users"><span class="ico">👥</span>Users<span class="ct" id="nav-users-ct">0</span></div>
-    </div>
-
-    <div class="nav-section">
-      <div class="nav-label">Network</div>
-      <div class="nav-item" data-view="subnets"><span class="ico">🌐</span>Networks<span class="ct" id="nav-subnets-ct">0</span></div>
-      <div class="nav-item" data-view="credentials"><span class="ico">🔐</span>Credentials<span class="ct" id="nav-creds-ct">0</span></div>
-      <div class="nav-item" data-view="discovery"><span class="ico">📡</span>Discovery<span class="ct" id="nav-scans-ct">0</span></div>
-    </div>
-
-    <div class="nav-section">
-      <div class="nav-label">Analytics</div>
-      <div class="nav-item" data-view="reports"><span class="ico">📊</span>Reports</div>
-      <div class="nav-item" data-view="audit"><span class="ico">📜</span>Audit Log</div>
-    </div>
-
-    <div class="user-box">
-      <div class="user-avatar" id="user-avatar">A</div>
-      <div class="user-info">
-        <div class="user-name" id="user-name">—</div>
-        <div class="user-role" id="user-role">Administrator</div>
-      </div>
-      <button class="user-logout" onclick="logout()" title="Sign out">⎋</button>
+    <a class="brand" href="./"><img src="about/mark.svg" width="40" height="40" alt="">NetMap</a>
+    <p class="org"><b id="org-name"></b><span id="org-meta"></span></p>
+    <nav class="nav-list" aria-label="Inventory">
+      <button type="button" class="nav-item active" data-view="dashboard">Overview</button>
+      <button type="button" class="nav-item" data-view="devices">Devices <span id="nav-devices-ct">0</span></button>
+      <button type="button" class="nav-item" data-view="software">Software <span id="nav-software-ct">0</span></button>
+      <button type="button" class="nav-item" data-view="users">Accounts <span id="nav-users-ct">0</span></button>
+      <button type="button" class="nav-item" data-view="subnets">Networks <span id="nav-subnets-ct">0</span></button>
+      <button type="button" class="nav-item" data-view="credentials">Credentials <span id="nav-creds-ct">0</span></button>
+      <button type="button" class="nav-item" data-view="discovery">Discovery <span id="nav-scans-ct">0</span></button>
+      <button type="button" class="nav-item" data-view="reports">Reports</button>
+      <button type="button" class="nav-item" data-view="audit">Audit log</button>
+    </nav>
+    <div class="side-foot">
+      <a class="link sq-l" href="about/"><span data-l="ar" lang="ar">عن الأداة</span><span data-l="en" lang="en">About</span></a>
+      <button type="button" class="link sq-l" data-tour><span data-l="ar" lang="ar">جولة</span><span data-l="en" lang="en">Tour</span></button>
+      <a class="link" href="https://github.com/SiteQ8/NetMap" title="NetMap on GitHub">Code</a>
+      <button type="button" class="link" onclick="logout()">Sign out</button>
+      <p>Account: <b id="user-name"></b></p>
     </div>
   </aside>
 
-  <main class="main">
-    <div class="topbar">
-      <div>
-        <div class="topbar-title" id="topbar-title">Dashboard</div>
-      </div>
-      <div class="topbar-sub" id="topbar-sub"></div>
-      <div class="topbar-actions">
-        <span class="demo-badge" id="demo-badge" style="display:none">👁️ DEMO</span>
-      </div>
-    </div>
-
-    <div class="content">
-      <p class="demo-note" id="demo-note" style="display:none"><b>Demo data:</b> the results shown in the demo account are hardcoded samples that only show how the tool works. Every person, organisation and domain in them is fictional.</p>
-      <div class="view active" id="view-dashboard"></div>
-      <div class="view" id="view-devices"></div>
-      <div class="view" id="view-software"></div>
-      <div class="view" id="view-users"></div>
-      <div class="view" id="view-subnets"></div>
-      <div class="view" id="view-credentials"></div>
-      <div class="view" id="view-discovery"></div>
-      <div class="view" id="view-reports"></div>
-      <div class="view" id="view-audit"></div>
-    </div>
+  <main class="main" id="main">
+    <header class="topbar">
+      <h1 id="topbar-title">Overview</h1>
+      <p id="topbar-sub"></p>
+    </header>
+    <p class="demo-note" id="demo-note" style="display:none"><b>Demo data:</b> everything in the demo account is a sample that only shows how the tool works. Every person, organization and domain in it is fictional.</p>
+    <div class="view active" id="view-dashboard"></div>
+    <div class="view" id="view-devices"></div>
+    <div class="view" id="view-software"></div>
+    <div class="view" id="view-users"></div>
+    <div class="view" id="view-subnets"></div>
+    <div class="view" id="view-credentials"></div>
+    <div class="view" id="view-discovery"></div>
+    <div class="view" id="view-reports"></div>
+    <div class="view" id="view-audit"></div>
   </main>
 </div>
 
-<!-- ═══ DETAIL PANEL ═══ -->
-<div class="detail" id="detail-panel">
-  <button class="detail-close" onclick="closeDetail()">×</button>
+<aside class="detail" id="detail-panel" aria-label="Device">
   <div id="detail-content"></div>
-</div>
+</aside>
 
-<!-- ═══ MODAL ═══ -->
 <div class="modal-backdrop" id="modal">
-  <div class="modal" id="modal-content"></div>
+  <div class="modal" id="modal-content" role="dialog" aria-modal="true"></div>
 </div>
 
-<!-- ═══ TOAST ═══ -->
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="js/db.js"></script>
 <script src="js/seed.js"></script>
 <script src="js/app.js"></script>
 <script src="js/views.js"></script>
+<!-- guide -->
+<dialog class="sq sq-notice" id="sq-notice" aria-labelledby="sq-nh" aria-describedby="sq-np">
+  <div class="sq-in">
+    <img src="about/mark.svg" width="52" height="52" alt="">
+    <h2 id="sq-nh"><span data-l="ar" lang="ar" dir="rtl">تنويه</span><span data-l="en" lang="en" dir="ltr">Disclaimer</span></h2>
+    <p id="sq-np"><span data-l="ar" lang="ar" dir="rtl">NetMap عمل مستقل لعلي العنزي، يحفظ السجل في متصفحك وحده، وصفحة الفحص فيه محاكاة لا ترسل شيئا إلى أي شبكة وتضيف أجهزة وهمية، ولا تدون فيه إلا أنظمة تملكها أو معك إذن مكتوب بفحصها، ولا تكتب فيه كلمة مرور مستخدمة لأنها لا تشفر.</span><span data-l="en" lang="en" dir="ltr">NetMap is independent work by Ali AlEnezi. The inventory stays in your browser, and its scan is a rehearsal that sends nothing to a network and adds made up devices. Record only systems you own or have written permission to test, and never enter a password that is in use, because it is not encrypted.</span></p>
+    <div class="sq-go">
+      <button type="button" class="sq-btn" data-enter autofocus><span data-l="ar" lang="ar" dir="rtl">ابدأ الاستخدام</span><span data-l="en" lang="en" dir="ltr">Continue</span></button>
+      <button type="button" class="sq-text" data-tour><span data-l="ar" lang="ar" dir="rtl">جولة في الأداة</span><span data-l="en" lang="en" dir="ltr">Take the tour</span></button>
+      <button type="button" class="sq-text" data-sq-lang><span data-l="ar" lang="ar" dir="rtl">English</span><span data-l="en" lang="en" dir="ltr">العربية</span></button>
+    </div>
+  </div>
+</dialog>
+<dialog class="sq sq-tour" id="sq-tour" aria-label="جولة في الأداة | A tour of the tool">
+  <div class="sq-ring" aria-hidden="true"></div>
+  <div class="sq-card">
+    <p class="sq-n"></p>
+    <div aria-live="polite">
+      <div class="sq-step" data-at=".nav-list" hidden><h2><span data-l="ar" lang="ar" dir="rtl">أقسام السجل</span><span data-l="en" lang="en" dir="ltr">The parts of the inventory</span></h2><p><span data-l="ar" lang="ar" dir="rtl">الأجهزة وما عليها من برامج وحسابات، ثم الشبكات والفحص والتقارير وسجل التعديلات.</span><span data-l="en" lang="en" dir="ltr">Devices, the software and accounts on them, then the networks, the scan, the reports and the log of changes.</span></p></div>
+      <div class="sq-step" data-at="#view-dashboard .figures" hidden><h2><span data-l="ar" lang="ar" dir="rtl">حال الأصول في أرقام</span><span data-l="en" lang="en" dir="ltr">The state of it in figures</span></h2><p><span data-l="ar" lang="ar" dir="rtl">كم جهازا يستجيب الآن، وكم ضمانا انتهى أو يوشك أن ينتهي.</span><span data-l="en" lang="en" dir="ltr">How many devices answer now, and how many warranties are over or about to end.</span></p></div>
+      <div class="sq-step" data-at="#part-systems" hidden><h2><span data-l="ar" lang="ar" dir="rtl">ما يعمل عليها</span><span data-l="en" lang="en" dir="ltr">What runs on them</span></h2><p><span data-l="ar" lang="ar" dir="rtl">عدد الأجهزة لكل نظام تشغيل، والقديم منها يظهر هنا قبل أن يظهر في التدقيق.</span><span data-l="en" lang="en" dir="ltr">How many devices run each system. An old one shows here before it shows in an audit.</span></p></div>
+      <div class="sq-step" data-at="#part-scans" hidden><h2><span data-l="ar" lang="ar" dir="rtl">الفحوص الأخيرة</span><span data-l="en" lang="en" dir="ltr">The last scans</span></h2><p><span data-l="ar" lang="ar" dir="rtl">متى جرى كل فحص، وكم جهازا وجد، وكم منها لم يكن مسجلا.</span><span data-l="en" lang="en" dir="ltr">When each one ran, how many devices it found and how many were not recorded before.</span></p></div>
+      <div class="sq-step" data-at="#part-next" hidden><h2><span data-l="ar" lang="ar" dir="rtl">ابدأ سجلك</span><span data-l="en" lang="en" dir="ltr">Start your own</span></h2><p><span data-l="ar" lang="ar" dir="rtl">أضف جهازا بيدك أو احفظ القائمة في ملف CSV، ولسجل دائم أنشئ حسابا من شاشة الدخول.</span><span data-l="en" lang="en" dir="ltr">Add a device by hand or save the list as CSV. For an inventory that lasts, create an account on the sign in screen.</span></p></div>
+    </div>
+    <div class="sq-go">
+      <button type="button" class="sq-btn" data-next><span class="more"><span data-l="ar" lang="ar" dir="rtl">التالي</span><span data-l="en" lang="en" dir="ltr">Next</span></span><span class="last"><span data-l="ar" lang="ar" dir="rtl">إنهاء</span><span data-l="en" lang="en" dir="ltr">Done</span></span></button>
+      <button type="button" class="sq-text" data-back><span data-l="ar" lang="ar" dir="rtl">السابق</span><span data-l="en" lang="en" dir="ltr">Back</span></button>
+      <button type="button" class="sq-text" data-end><span data-l="ar" lang="ar" dir="rtl">إنهاء الجولة</span><span data-l="en" lang="en" dir="ltr">End the tour</span></button>
+    </div>
+  </div>
+</dialog>
+<script src="about/guide.js" data-key="netmap-notice" defer></script>
+<!-- /guide -->
 </body>
 </html>

@@ -1,82 +1,111 @@
+<!-- logo -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/about/logo-dark.svg">
+    <img src="docs/about/logo.svg" height="84" alt="NetMap">
+  </picture>
+</p>
+<!-- /logo -->
+
 # NetMap
 
-**IT Asset Inventory & Network Discovery**, a real, working asset inventory tool that runs entirely in your browser.
+NetMap is an IT asset inventory that runs in the browser. It records devices, the software installed on them, the accounts found on them and the networks they sit in, and it turns the record into ready reports on what needs attention.
 
-**Live demo:** https://siteq8.github.io/NetMap
+There is no server. The inventory is a database in your own browser and nothing is sent anywhere.
 
-![NetMap](https://img.shields.io/badge/status-live-brightgreen) ![Storage](https://img.shields.io/badge/database-IndexedDB-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+[Open NetMap](https://siteq8.github.io/NetMap/) and choose the demo account to look around, or create an account to keep an inventory of your own.
 
-## What it does
+<a href="https://siteq8.github.io/NetMap/"><img src="docs/about/shot-en.webp" width="820" alt="The overview of the demo inventory: how many devices answer, what runs on them and which departments hold them"></a>
 
-NetMap tracks every device, application, user account, and network in your environment, the kind of visibility every IT team needs but rarely has time to build.
+## What it holds
 
-- **Devices**: workstations, servers, hypervisors, switches, firewalls. Hardware specs, OS, IP/MAC, serial, warranty, department, assignment.
-- **Software inventory**: every installed application aggregated across the fleet with version tracking.
-- **User accounts**: local and domain accounts discovered on devices, admin detection, last login.
-- **Networks**: subnet and VLAN inventory with device allocation.
-- **Credentials vault**: SSH/WMI/SNMP/API credentials used by discovery scans.
-- **Discovery scans**: simulated network sweep that actually adds new devices to the database.
-- **Reports**: 8 pre-built reports: offline devices, warranty expiring, EOL operating systems, stale devices, unassigned workstations, and more.
-- **Audit log**: every action timestamped and attributed.
+| Part | What is recorded |
+|---|---|
+| Devices | Workstations, servers, hypervisors, network devices and firewalls: maker, model, serial number, asset tag, hardware, system, addresses, department, place, owner, purchase, warranty and cost |
+| Software | Every application, its versions and the devices it is on |
+| Accounts | Local and domain accounts on the devices, which of them have administrator rights, and the last sign in |
+| Networks | Name, range, VLAN and the number of devices in each |
+| Credentials | The accounts a real scan would need, by name and kind |
+| Reports | Offline devices, devices not seen for two weeks, systems at the end of support, warranties that are over or end within 90 days, workstations with no owner, missing serial numbers, small disks |
+| Audit log | Every change, when it was made and by which account |
 
-## Real working features
+You can add, change and delete devices, sort and filter the list, open one device to see all that is known about it, and save the devices, the software or any report as CSV.
 
-- **Real authentication**: SHA-256 password hashing with random 16-byte salt via browser-native SubtleCrypto.
-- **Real database**: IndexedDB with 9 object stores, proper indexes, and cascade deletes. Not just localStorage.
-- **Real persistence**: cases, devices, software, users, scans all survive tab refresh, browser restart, everything.
-- **Sortable, searchable, filterable** device table. Click any column to sort.
-- **Full device CRUD**: add, edit, delete with confirmation.
-- **CSV export** for devices, software, and every report.
-- **Slide-out detail panel** with 4 tabs: Overview, Software, Users, Network.
-- **Simulated discovery console** with live progress bar and realistic scan output.
+## What it does not do
 
-## Demo account
+- **It does not scan a network.** A web page cannot. The Discovery page is a rehearsal: it shows the steps of a real scan, sends nothing, and adds up to three made up workstations to the inventory, so do not run it in an inventory you rely on.
+- **It does not protect a secret.** A secret typed under Credentials is scrambled and not encrypted. Do not enter one that is in use.
+- **The sign in is not a lock.** It keeps inventories apart in one browser, with salted SHA-256 for the passwords. Anyone who can open the browser profile can read the database.
+- The inventory stays in one browser on one machine. Clearing the site data deletes it, so save it as CSV from time to time.
 
-Click **"Explore with Demo Account"** on the login screen. You'll get a fresh "Acme Corp" organization seeded with:
-
-- **87 devices** across 13 OS types (Windows 11 Pro/Ent, Windows 10, macOS, Ubuntu, RHEL, Windows Server, ESXi, Cisco IOS, pfSense)
-- Realistic hardware from Dell, HP, Lenovo, Apple, Microsoft, HPE, Supermicro
-- Assigned users, departments, locations, warranty dates, purchase costs
-- Hundreds of software installations across the fleet
-- Local and domain user accounts
-- 5 subnets, 4 credentials, 3 sample scans
-- Audit log entries
-
-The demo account has full read/write access, add devices, run scans, edit anything. It resets on each login so you can experiment freely.
-
+Record only systems you own or have written permission to test.
 
 ## Demo data
 
-Demo data: the devices, users, scans and reports in the demo account are hardcoded samples that only show how the tool works. Every person, organisation and domain in them is fictional, and the hardware and software names only show the kind of data the tool tracks. An account you create holds only what you add or discover.
+The demo account holds 87 devices drawn at random from fixed lists, with their software, accounts, networks and scans. They are samples that only show how the tool works, and every person, organization and domain in them is fictional. The demo starts afresh each time it is opened. An account you create holds only what you add.
 
-## Tech stack
+## Run it yourself
 
-- **Pure HTML/CSS/JS**: zero build step, zero dependencies, zero backend
-- **IndexedDB**: real database with 9 object stores and indexes
-- **SubtleCrypto**: native browser password hashing
-- **GitHub Pages**: static hosting from `docs/`
+It is plain HTML, CSS and JavaScript with no build step and no dependencies. Serve the `docs` folder with any web server:
 
-## Structure
-
-```
-docs/
-  index.html       Shell + login screen
-  css/style.css    Dark blue theme, JetBrains Mono + Inter
-  js/db.js         IndexedDB wrapper (228 lines)
-  js/seed.js       Demo inventory generator (343 lines)
-  js/app.js        Auth, state, navigation (337 lines)
-  js/views.js      All view renderers (1214 lines)
+```bash
+git clone https://github.com/SiteQ8/NetMap.git
+cd NetMap
+python3 -m http.server 8000 --directory docs
 ```
 
-## Privacy
+Then open http://localhost:8000.
 
-Everything runs in your browser. No data ever leaves your machine. No tracking, no analytics, no telemetry, no backend server. Your inventory database lives in IndexedDB under the NetMap origin and nowhere else.
+| File | What it does |
+|---|---|
+| `docs/index.html` | The sign in screen and the frame of the inventory |
+| `docs/js/db.js` | The database: nine stores in IndexedDB |
+| `docs/js/app.js` | Accounts, the open inventory, moving between views, saving CSV |
+| `docs/js/views.js` | What each view shows, the forms and the rehearsed scan |
+| `docs/js/seed.js` | The made up inventory of the demo account |
 
-## Author
+<!-- about -->
+## The author and the book
 
-Ali AlEnezi (@SiteQ8), Security Architecture Principal
-[github.com/SiteQ8](https://github.com/SiteQ8) · [3li.info](https://3li.info)
+<a href="https://cyberingulf.3li.info/"><img src="docs/about/books-en.webp" width="360" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
+
+NetMap is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
+
+Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). When an operating system nears the end of its support it joins the tool’s reports, and what the book says about old systems is then checked against it. It adds:
+
+- A complete asset register to copy, from the serial number to the owner and the end of the warranty (chapter 5, Principles of Security Engineering and Risk)
+- Subnets and the devices in each, the map to draw before a network is segmented (chapter 8, Network and Cloud Security, Residency and Sovereignty)
+- Ready lists of what teams tend to miss, such as systems leaving support and devices without an owner (chapter 8, Network and Cloud Security, Residency and Sovereignty)
+
+The [About page](https://siteq8.github.io/NetMap/about/) shows where each of these lands in the book.
+
+<br clear="both">
+
+<div dir="rtl">
+
+## عن الأداة والكتاب
+
+<a href="https://gulfcyber.3li.info/"><img src="docs/about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
+
+NetMap سجل لأصول تقنية المعلومات يعمل في المتصفح وتحفظ بياناته فيه، يدون الأجهزة وبرامجها وحساباتها وشبكاتها، ومن في عهدته كل جهاز.
+
+أعدها [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
+
+تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
+
+حين يقترب نظام تشغيل من نهاية دعمه يضاف إلى تقارير الأداة، ثم يراجع عليه ما كتب عن الأنظمة القديمة في فصل أمن الأنظمة.
+
+- نموذج سجل أصول كامل الحقول، من الرقم التسلسلي إلى صاحب العهدة ونهاية الضمان (الفصل 3، إدارة المخاطر)
+- الشبكات الفرعية وما في كل منها من أجهزة، وهي الخريطة التي ترسم قبل التجزئة (الفصل 7، أمن الشبكات)
+- قوائم جاهزة بما يغيب عن الفرق عادة، كالأنظمة التي انتهى دعمها والأجهزة التي لا صاحب لها (الفصل 8، أمن الأنظمة ونقاط النهاية)
+
+في [صفحة عن الأداة](https://siteq8.github.io/NetMap/about/ar/) موضع كل إضافة من فصول الكتاب.
+
+<br clear="both">
+
+</div>
+<!-- /about -->
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
