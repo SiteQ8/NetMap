@@ -1,5 +1,6 @@
-// NetMap: the made up inventory of the demo account, 87 devices drawn at random from these lists.
+// NetMap: the made-up inventory of the demo account, 87 devices drawn at random from these lists.
 
+// What the devices run, and how often each system is drawn
 const OS_LIST = [
   { name: 'Windows 11 Pro', ver: '23H2', type: 'desktop', weight: 25 },
   { name: 'Windows 11 Enterprise', ver: '23H2', type: 'desktop', weight: 18 },
@@ -12,29 +13,49 @@ const OS_LIST = [
   { name: 'Windows Server', ver: '2022', type: 'server', weight: 7 },
   { name: 'Windows Server', ver: '2019', type: 'server', weight: 3 },
   { name: 'VMware ESXi', ver: '8.0 U2', type: 'hypervisor', weight: 4 },
-  { name: 'Cisco IOS', ver: '15.9', type: 'network', weight: 3 },
-  { name: 'pfSense', ver: '2.7.2', type: 'firewall', weight: 2 }
+  { type: 'network', weight: 3 },
+  { type: 'firewall', weight: 2 }
 ];
 
-const MANUFACTURERS_DESKTOP = ['Dell', 'HP', 'Lenovo', 'Apple', 'Microsoft'];
-const MODELS_DELL = ['OptiPlex 7090', 'Latitude 5540', 'Precision 5570', 'XPS 13'];
-const MODELS_HP = ['EliteBook 840 G10', 'ProBook 450 G9', 'Z2 Mini G9', 'EliteDesk 800 G9'];
-const MODELS_LENOVO = ['ThinkPad X1 Carbon G11', 'ThinkCentre M90a', 'ThinkPad T14 G4', 'Yoga Pro 9'];
-const MODELS_APPLE = ['MacBook Pro 14" M3', 'MacBook Air 15" M2', 'iMac 24" M3', 'Mac mini M2 Pro'];
-const MODELS_MS = ['Surface Laptop 5', 'Surface Pro 9', 'Surface Studio 2+'];
-
-const SERVER_MODELS = ['Dell PowerEdge R750', 'HPE ProLiant DL380 Gen11', 'Dell PowerEdge R640', 'Lenovo ThinkSystem SR650', 'Supermicro SYS-2029U'];
-const NETWORK_MODELS = ['Cisco Catalyst 9300', 'Cisco Catalyst 2960-X', 'Aruba 2930F', 'Juniper EX4300', 'Ubiquiti UniFi Switch 48'];
-const FIREWALL_MODELS = ['pfSense SG-5100', 'Fortinet FortiGate 200F', 'Palo Alto PA-440'];
+// The hardware, each model with the processor or the system that belongs to it
+const PCS = [
+  { maker: 'Dell', model: 'Latitude 5540', cpu: 'Intel Core i7-1365U', cores: 10 },
+  { maker: 'Dell', model: 'OptiPlex 7090', cpu: 'Intel Core i7-11700', cores: 8 },
+  { maker: 'HP', model: 'EliteBook 840 G10', cpu: 'Intel Core i5-1335U', cores: 10 },
+  { maker: 'HP', model: 'EliteDesk 800 G9', cpu: 'Intel Core i7-13700', cores: 16 },
+  { maker: 'Lenovo', model: 'ThinkPad X1 Carbon G11', cpu: 'Intel Core i7-1365U', cores: 10 },
+  { maker: 'Lenovo', model: 'ThinkPad T14 G4', cpu: 'AMD Ryzen 7 PRO 7840U', cores: 8 },
+  { maker: 'Microsoft', model: 'Surface Laptop 5', cpu: 'Intel Core i7-1265U', cores: 10 }
+];
+const MACS = [
+  { maker: 'Apple', model: 'MacBook Pro 14" M3', cpu: 'Apple M3', cores: 8 },
+  { maker: 'Apple', model: 'MacBook Air 15" M2', cpu: 'Apple M2', cores: 8 },
+  { maker: 'Apple', model: 'iMac 24" M3', cpu: 'Apple M3', cores: 8 }
+];
+const SERVERS = [
+  { maker: 'Dell', model: 'PowerEdge R750', cpu: 'Intel Xeon Gold 6338', cores: 32 },
+  { maker: 'Dell', model: 'PowerEdge R640', cpu: 'Intel Xeon Gold 6230', cores: 20 },
+  { maker: 'HPE', model: 'ProLiant DL380 Gen11', cpu: 'Intel Xeon Gold 6430', cores: 32 },
+  { maker: 'Lenovo', model: 'ThinkSystem SR650', cpu: 'Intel Xeon Silver 4210', cores: 10 }
+];
+const SWITCHES = [
+  { maker: 'Cisco', model: 'Catalyst 9300', os: 'Cisco IOS XE', ver: '17.9' },
+  { maker: 'Juniper', model: 'EX4300', os: 'Junos OS', ver: '21.4' }
+];
+const FIREWALLS = [
+  { maker: 'Fortinet', model: 'FortiGate 200F', os: 'FortiOS', ver: '7.4' },
+  { maker: 'Palo Alto Networks', model: 'PA-440', os: 'PAN-OS', ver: '11.0' }
+];
 
 const DEPARTMENTS = ['Engineering', 'Finance', 'HR', 'Marketing', 'Sales', 'IT', 'Operations', 'Executive', 'Support', 'Legal'];
-const LOCATIONS = ['HQ Floor 1', 'HQ Floor 2', 'HQ Floor 3', 'Datacenter A', 'Datacenter B', 'Branch Kuwait City', 'Branch Hawally', 'Remote'];
+const OFFICES = ['HQ, floor 1', 'HQ, floor 2', 'HQ, floor 3', 'Kuwait City branch', 'Hawally branch'];
+const DATA_CENTERS = ['Data center A', 'Data center B'];
 
-const FIRST_NAMES = ['Ahmad', 'Sara', 'Mohammed', 'Fatima', 'Ali', 'Layla', 'Omar', 'Noura', 'Hassan', 'Mariam', 'Youssef', 'Zainab', 'Khalid', 'Aisha', 'Ibrahim', 'Hala', 'Tariq', 'Rana', 'Waleed', 'Dana'];
-const LAST_NAMES = ['AlEnezi', 'AlSalem', 'AlKhaled', 'AlOtaibi', 'AlFarhan', 'AlRashid', 'AlMutairi', 'AlDosari', 'AlShammari', 'AlHarbi', 'AlQahtani', 'AlJasem'];
+const FIRST_NAMES = ['Ahmad', 'Sara', 'Mohammed', 'Fatima', 'Fahad', 'Layla', 'Omar', 'Noura', 'Hassan', 'Mariam', 'Youssef', 'Zainab', 'Khalid', 'Aisha', 'Ibrahim', 'Hala', 'Tariq', 'Rana', 'Waleed', 'Dana'];
+const LAST_NAMES = ['AlSalem', 'AlKhaled', 'AlOtaibi', 'AlFarhan', 'AlRashid', 'AlMutairi', 'AlDosari', 'AlShammari', 'AlHarbi', 'AlQahtani', 'AlJasem'];
 
 const SOFTWARE_CATALOG_WIN = [
-  { name: 'Microsoft Office 365', ver: '2402 (Build 17328.20184)', pub: 'Microsoft' },
+  { name: 'Microsoft 365 Apps', ver: '2402 (Build 17328.20184)', pub: 'Microsoft' },
   { name: 'Google Chrome', ver: '122.0.6261.112', pub: 'Google' },
   { name: 'Mozilla Firefox', ver: '123.0.1', pub: 'Mozilla' },
   { name: 'Microsoft Edge', ver: '122.0.2365.80', pub: 'Microsoft' },
@@ -47,7 +68,7 @@ const SOFTWARE_CATALOG_WIN = [
   { name: 'Slack', ver: '4.36.140', pub: 'Slack Technologies' },
   { name: 'Visual Studio Code', ver: '1.87.2', pub: 'Microsoft' },
   { name: 'Git', ver: '2.44.0', pub: 'Git Project' },
-  { name: 'Python', ver: '3.12.2', pub: 'Python Foundation' },
+  { name: 'Python', ver: '3.12.2', pub: 'Python Software Foundation' },
   { name: 'Node.js', ver: '20.11.1', pub: 'OpenJS Foundation' },
   { name: 'WinRAR', ver: '6.24', pub: 'RARLAB' },
   { name: 'Dropbox', ver: '193.4.5847', pub: 'Dropbox' },
@@ -56,10 +77,17 @@ const SOFTWARE_CATALOG_WIN = [
   { name: 'McAfee Total Protection', ver: '16.0 R53', pub: 'McAfee' }
 ];
 
+// What a Windows server carries of that list, and what it adds
+const SOFTWARE_CATALOG_WIN_SERVER = [
+  ...SOFTWARE_CATALOG_WIN.filter(s => ['Microsoft Edge', '7-Zip', 'Notepad++', 'Git', 'Python', 'Node.js'].includes(s.name)),
+  { name: 'Internet Information Services', ver: '10.0', pub: 'Microsoft' },
+  { name: 'Microsoft SQL Server 2022', ver: '16.0.1000.6', pub: 'Microsoft' }
+];
+
 const SOFTWARE_CATALOG_MAC = [
   { name: 'Safari', ver: '17.4', pub: 'Apple' },
   { name: 'Google Chrome', ver: '122.0.6261.112', pub: 'Google' },
-  { name: 'Microsoft Office 365', ver: '16.83', pub: 'Microsoft' },
+  { name: 'Microsoft 365 Apps', ver: '16.83', pub: 'Microsoft' },
   { name: 'Xcode', ver: '15.3', pub: 'Apple' },
   { name: 'Homebrew', ver: '4.2.14', pub: 'Homebrew' },
   { name: 'iTerm2', ver: '3.5.0', pub: 'George Nachman' },
@@ -76,11 +104,11 @@ const SOFTWARE_CATALOG_MAC = [
 const SOFTWARE_CATALOG_LINUX = [
   { name: 'openssh-server', ver: '8.9p1', pub: 'OpenSSH' },
   { name: 'nginx', ver: '1.24.0', pub: 'nginx' },
-  { name: 'apache2', ver: '2.4.58', pub: 'Apache Foundation' },
+  { name: 'apache2', ver: '2.4.58', pub: 'Apache Software Foundation' },
   { name: 'postgresql', ver: '15.6', pub: 'PostgreSQL' },
   { name: 'mysql-server', ver: '8.0.36', pub: 'Oracle' },
   { name: 'docker-ce', ver: '25.0.3', pub: 'Docker' },
-  { name: 'python3', ver: '3.11.6', pub: 'Python Foundation' },
+  { name: 'python3', ver: '3.11.6', pub: 'Python Software Foundation' },
   { name: 'git', ver: '2.43.0', pub: 'Git Project' },
   { name: 'curl', ver: '8.5.0', pub: 'curl' },
   { name: 'openssl', ver: '3.2.1', pub: 'OpenSSL' },
@@ -111,233 +139,157 @@ function genSerial(prefix) {
   return prefix + Array.from({length: 7}, () => '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[randInt(0,33)]).join('');
 }
 
-function genDeviceName(os, dept) {
-  if (os.type === 'server') return ['srv', dept.toLowerCase().slice(0,3), randInt(1,99).toString().padStart(2,'0')].join('-');
-  if (os.type === 'hypervisor') return 'esxi-' + randInt(1,10).toString().padStart(2,'0');
-  if (os.type === 'network') return 'sw-core-' + randInt(1,20).toString().padStart(2,'0');
-  if (os.type === 'firewall') return 'fw-edge-' + randInt(1,5).toString().padStart(2,'0');
-  return ['ws', dept.toLowerCase().slice(0,3), randInt(100,999)].join('-');
+function genDeviceName(type, dept) {
+  if (type === 'server') return ['srv', dept.toLowerCase().slice(0, 3), randInt(1, 99).toString().padStart(2, '0')].join('-');
+  if (type === 'hypervisor') return 'esxi-' + randInt(1, 20).toString().padStart(2, '0');
+  if (type === 'network') return 'sw-core-' + randInt(1, 20).toString().padStart(2, '0');
+  if (type === 'firewall') return 'fw-edge-' + randInt(1, 20).toString().padStart(2, '0');
+  return ['ws', dept.toLowerCase().slice(0, 3), randInt(100, 999)].join('-');
 }
 
 function genIP(subnet) {
-  const parts = subnet.split('.');
-  return parts.slice(0,3).join('.') + '.' + randInt(10, 250);
+  return subnet.split('.').slice(0, 3).join('.') + '.' + randInt(10, 250);
+}
+
+// Draws until it gets one that no other device has
+function unused(taken, draw) {
+  let x;
+  do x = draw(); while (taken.has(x));
+  taken.add(x);
+  return x;
 }
 
 async function seedDemoInventory(orgId) {
-  // Subnets
+  const MINUTE = 60000, HOUR = 60 * MINUTE, DAY_LONG = 24 * HOUR;
+  const now = Date.now();
+  const time = ms => new Date(ms).toISOString();
+  const date = ms => time(ms).slice(0, 10);
+
   const subnets = [
-    { org_id: orgId, cidr: '10.10.1.0/24', vlan: 10, name: 'Corporate LAN', description: 'HQ workstations' },
-    { org_id: orgId, cidr: '10.10.2.0/24', vlan: 20, name: 'Server VLAN', description: 'Production servers' },
-    { org_id: orgId, cidr: '10.10.3.0/24', vlan: 30, name: 'DMZ', description: 'Internet-facing services' },
-    { org_id: orgId, cidr: '10.10.4.0/24', vlan: 40, name: 'Management', description: 'Out-of-band management' },
-    { org_id: orgId, cidr: '10.10.5.0/24', vlan: 50, name: 'Guest WiFi', description: 'Visitor network' }
+    { org_id: orgId, cidr: '10.10.1.0/24', vlan: 10, name: 'Corporate LAN', description: 'Workstations of the head office and the branches' },
+    { org_id: orgId, cidr: '10.10.2.0/24', vlan: 20, name: 'Servers', description: 'Servers and hypervisors of both data centers' },
+    { org_id: orgId, cidr: '10.10.3.0/24', vlan: 30, name: 'DMZ', description: 'Services that face the internet' },
+    { org_id: orgId, cidr: '10.10.4.0/24', vlan: 40, name: 'Management', description: 'Switches and firewalls' },
+    { org_id: orgId, cidr: '10.10.5.0/24', vlan: 50, name: 'Guest Wi-Fi', description: 'Visitors only' }
   ];
   for (const s of subnets) await DB.addSubnet(s);
 
-  // Credentials
   const creds = [
-    { org_id: orgId, name: 'AD Domain Admin', type: 'wmi', username: 'domain\\admin', encrypted: '', description: 'Used for Windows WMI discovery' },
-    { org_id: orgId, name: 'Linux Audit User', type: 'ssh', username: 'netmap-audit', encrypted: '', description: 'SSH key auth for Linux servers' },
-    { org_id: orgId, name: 'SNMP v2c Community', type: 'snmp', username: 'public', encrypted: '', description: 'Read-only SNMP for network devices' },
-    { org_id: orgId, name: 'VMware vCenter', type: 'api', username: 'administrator@vsphere.local', encrypted: '', description: 'ESXi host discovery' }
+    { org_id: orgId, name: 'Windows inventory', type: 'wmi', username: 'corp\\svc-inventory', encrypted: '', description: 'Reads workstations and servers, no administrator rights' },
+    { org_id: orgId, name: 'Linux inventory', type: 'ssh', username: 'svc-inventory', encrypted: '', description: 'Signs in with a key and only reads' },
+    { org_id: orgId, name: 'Switches and firewalls', type: 'snmp', username: 'inventory-ro', encrypted: '', description: 'SNMP v3, read only' },
+    { org_id: orgId, name: 'vCenter', type: 'api', username: 'inventory-ro@vsphere.local', encrypted: '', description: 'Lists the hypervisors' }
   ];
   for (const c of creds) await DB.addCredential(c);
 
-  // Devices - build 87 diverse devices
   const TOTAL = 87;
   const devices = [];
   const software = [];
   const accounts = [];
+  const names = new Set(), addresses = new Set();
   for (let i = 0; i < TOTAL; i++) {
     const os = weightedPick(OS_LIST);
-    const dept = randPick(DEPARTMENTS);
-    const loc = os.type === 'server' || os.type === 'hypervisor' ? randPick(['Datacenter A', 'Datacenter B']) : randPick(LOCATIONS);
-    const subnet = os.type === 'server' ? '10.10.2.0' : os.type === 'network' || os.type === 'firewall' ? '10.10.4.0' : '10.10.1.0';
+    const type = os.type;
+    const isServer = type === 'server' || type === 'hypervisor';
+    const isPC = type === 'desktop';
+    const isMac = (os.name || '').includes('macOS');
+    const hw = randPick(isServer ? SERVERS : type === 'network' ? SWITCHES : type === 'firewall' ? FIREWALLS : isMac ? MACS : PCS);
+    const dept = isPC || type === 'server' ? randPick(DEPARTMENTS) : 'IT';
+    const subnet = isServer ? '10.10.2.0' : isPC ? '10.10.1.0' : '10.10.4.0';
+    const first = randPick(FIRST_NAMES), last = randPick(LAST_NAMES);
+    const owner = first + ' ' + last, login = (first + '.' + last).toLowerCase();
 
-    let manufacturer, model;
-    if (os.type === 'server' || os.type === 'hypervisor') {
-      const serverModel = randPick(SERVER_MODELS);
-      const parts = serverModel.split(' ');
-      manufacturer = parts[0];
-      model = parts.slice(1).join(' ');
-    } else if (os.type === 'network') {
-      const n = randPick(NETWORK_MODELS);
-      const p = n.split(' ');
-      manufacturer = p[0];
-      model = p.slice(1).join(' ');
-    } else if (os.type === 'firewall') {
-      const f = randPick(FIREWALL_MODELS);
-      const p = f.split(' ');
-      manufacturer = p[0];
-      model = p.slice(1).join(' ');
-    } else if (os.name.includes('macOS')) {
-      manufacturer = 'Apple';
-      model = randPick(MODELS_APPLE);
-    } else {
-      manufacturer = randPick(MANUFACTURERS_DESKTOP.filter(m => m !== 'Apple'));
-      if (manufacturer === 'Dell') model = randPick(MODELS_DELL);
-      else if (manufacturer === 'HP') model = randPick(MODELS_HP);
-      else if (manufacturer === 'Lenovo') model = randPick(MODELS_LENOVO);
-      else model = randPick(MODELS_MS);
-    }
-
-    const assignedFirst = randPick(FIRST_NAMES);
-    const assignedLast = randPick(LAST_NAMES);
-    const assignedEmail = (assignedFirst + '.' + assignedLast).toLowerCase() + '@corp.local';
-
-    const purchaseDate = new Date(Date.now() - randInt(90, 1500) * 86400000).toISOString().slice(0,10);
-    const warrantyExpiry = new Date(new Date(purchaseDate).getTime() + randInt(365*2, 365*5) * 86400000).toISOString().slice(0,10);
-
-    const ram = os.type === 'server' ? [64, 128, 256, 512][randInt(0,3)] : [8, 16, 32, 64][randInt(0,3)];
-    const disk = os.type === 'server' ? [1000, 2000, 4000, 8000][randInt(0,3)] : [256, 512, 1000, 2000][randInt(0,3)];
-    const cpu = os.type === 'server'
-      ? ['Intel Xeon Gold 6338 @ 2.00GHz', 'AMD EPYC 7543 @ 2.80GHz', 'Intel Xeon Silver 4310 @ 2.10GHz'][randInt(0,2)]
-      : ['Intel Core i7-1365U', 'Intel Core i5-1335U', 'AMD Ryzen 7 7840U', 'Apple M3', 'Intel Core i7-13700'][randInt(0,4)];
-    const cores = os.type === 'server' ? [16, 24, 32, 48][randInt(0,3)] : [4, 6, 8, 10, 12][randInt(0,4)];
-
-    const statuses = ['up', 'up', 'up', 'up', 'up', 'up', 'warn', 'down'];
-    const status = statuses[randInt(0, statuses.length - 1)];
-    const lastSeenMinutes = status === 'up' ? randInt(1, 30) : status === 'warn' ? randInt(60, 360) : randInt(1440, 10080);
-    const lastSeen = new Date(Date.now() - lastSeenMinutes * 60000).toISOString();
-
-    const name = genDeviceName(os, dept);
+    // Seen within the hour when it is online, within the week when it is not seen lately, and before that when it is offline
+    const status = randPick(['up', 'up', 'up', 'up', 'up', 'up', 'warn', 'down']);
+    const lastSeen = now - (status === 'up' ? randInt(1, 30) * MINUTE : status === 'warn' ? randInt(26, 144) * HOUR : randInt(7, 45) * DAY_LONG);
+    const daysOwned = randInt(90, 1200);
+    const bought = now - daysOwned * DAY_LONG;
+    const recorded = bought + randInt(1, 20) * DAY_LONG;
+    const name = unused(names, () => genDeviceName(type, dept));
 
     const device = {
-      id: 'dev_' + Date.now().toString(36) + '_' + i.toString(36).padStart(3, '0'),
+      id: 'dev_' + now.toString(36) + '_' + i.toString(36).padStart(3, '0'),
       org_id: orgId,
-      name: name,
+      name,
       hostname: name + '.corp.local',
-      type: os.type,
-      os: os.name,
-      os_version: os.ver,
-      manufacturer,
-      model,
-      serial: genSerial(manufacturer.slice(0,2).toUpperCase()),
-      asset_tag: 'AST-' + (10000 + i).toString(),
-      ip: genIP(subnet),
+      type,
+      os: hw.os || os.name,
+      os_version: hw.ver || os.ver,
+      manufacturer: hw.maker,
+      model: hw.model,
+      serial: genSerial(hw.maker.slice(0, 2).toUpperCase()),
+      asset_tag: 'AST-' + (10000 + i),
+      ip: unused(addresses, () => genIP(subnet)),
       mac: genMAC(),
       subnet: subnet + '/24',
       status,
-      last_seen: lastSeen,
-      cpu, cores,
-      ram_gb: ram,
-      disk_gb: disk,
+      last_seen: time(lastSeen),
+      cpu: hw.cpu || null,
+      cores: hw.cores || null,
+      ram_gb: isServer ? randPick([128, 256, 512]) : isMac ? randPick([8, 16, 24]) : isPC ? randPick([8, 16, 32]) : null,
+      disk_gb: isServer ? randPick([1000, 2000, 4000, 8000]) : isPC ? randPick([256, 512, 1000]) : null,
       department: dept,
-      location: loc,
-      assigned_to: os.type === 'desktop' ? (assignedFirst + ' ' + assignedLast) : null,
-      assigned_email: os.type === 'desktop' ? assignedEmail : null,
-      purchase_date: purchaseDate,
-      warranty_expiry: warrantyExpiry,
-      cost: randInt(500, 8000),
+      location: isServer ? randPick(DATA_CENTERS) : randPick(OFFICES),
+      assigned_to: isPC ? owner : null,
+      assigned_email: isPC ? login + '@corp.local' : null,
+      purchase_date: date(bought),
+      warranty_expiry: date(bought + randPick([1, 3, 3, 3, 5]) * 365 * DAY_LONG),
+      cost: isPC ? randInt(600, 2400) : isServer ? randInt(5000, 16000) : randInt(1500, 9000),
       notes: '',
-      created_at: new Date(Date.now() - randInt(30, 500) * 86400000).toISOString(),
-      updated_at: lastSeen,
-      discovered_by: randInt(0,1) ? 'Network Scan' : 'Agent'
+      created_at: time(recorded),
+      updated_at: time(lastSeen),
+      discovered_by: randPick(['Network scan', 'Agent'])
     };
     devices.push(device);
 
-    // Add software for this device
-    let catalog;
-    if (os.name.includes('Windows')) catalog = SOFTWARE_CATALOG_WIN;
-    else if (os.name.includes('macOS')) catalog = SOFTWARE_CATALOG_MAC;
-    else if (os.type === 'network' || os.type === 'firewall' || os.type === 'hypervisor') catalog = [];
-    else catalog = SOFTWARE_CATALOG_LINUX;
-
-    // Install random subset of apps
-    const swCount = catalog.length > 0 ? randInt(Math.floor(catalog.length * 0.4), catalog.length) : 0;
+    const catalog = type === 'network' || type === 'firewall' || type === 'hypervisor' ? [] :
+      os.name === 'Windows Server' ? SOFTWARE_CATALOG_WIN_SERVER : os.name.includes('Windows') ? SOFTWARE_CATALOG_WIN : isMac ? SOFTWARE_CATALOG_MAC : SOFTWARE_CATALOG_LINUX;
     const shuffled = [...catalog].sort(() => Math.random() - 0.5);
-    for (let j = 0; j < swCount; j++) {
-      const sw = shuffled[j];
-      software.push({
-        org_id: orgId,
-        device_id: device.id,
-        name: sw.name,
-        version: sw.ver,
-        publisher: sw.pub,
-        install_date: new Date(Date.now() - randInt(1, 900) * 86400000).toISOString().slice(0, 10),
-        install_location: os.name.includes('Windows') ? 'C:\\Program Files\\' + sw.name : '/Applications/' + sw.name
-      });
-    }
+    shuffled.slice(0, randInt(Math.floor(catalog.length * 0.4), catalog.length)).forEach(sw => software.push({
+      org_id: orgId, device_id: device.id, name: sw.name, version: sw.ver, publisher: sw.pub,
+      install_date: date(recorded + Math.random() * (lastSeen - recorded))
+    }));
 
-    // Add user accounts on workstations/servers
-    if (os.type === 'desktop' || os.type === 'server') {
-      // Local admin
-      accounts.push({
-        org_id: orgId,
-        device_id: device.id,
-        username: os.name.includes('Windows') ? 'Administrator' : 'root',
-        full_name: 'Built-in administrator',
-        last_login: new Date(Date.now() - randInt(1, 30) * 86400000).toISOString(),
-        is_admin: true,
-        enabled: true,
-        source: 'local'
-      });
-      // Assigned user (on workstations)
-      if (os.type === 'desktop') {
-        accounts.push({
-          org_id: orgId,
-          device_id: device.id,
-          username: (assignedFirst + '.' + assignedLast).toLowerCase(),
-          full_name: assignedFirst + ' ' + assignedLast,
-          last_login: new Date(Date.now() - randInt(1, 7) * 86400000).toISOString(),
-          is_admin: false,
-          enabled: true,
-          source: 'domain'
-        });
-      }
-    }
+    if (isPC || type === 'server') accounts.push({
+      org_id: orgId, device_id: device.id, username: os.name.includes('Windows') ? 'Administrator' : 'root', full_name: 'Built-in administrator',
+      last_login: time(lastSeen - randInt(5, 60) * DAY_LONG), is_admin: true, source: 'local'
+    });
+    if (isPC) accounts.push({
+      org_id: orgId, device_id: device.id, username: login, full_name: owner,
+      last_login: time(lastSeen - randInt(5, 1200) * MINUTE), is_admin: Math.random() < 0.08, source: 'domain'
+    });
   }
+
+  // What an inventory is kept to find: a few workstations without an owner, without a serial number or short of space
+  const pcs = devices.filter(d => d.type === 'desktop').sort(() => Math.random() - 0.5);
+  pcs.slice(0, 3).forEach(d => { d.assigned_to = d.assigned_email = null; });
+  pcs.slice(3, 5).forEach(d => { d.serial = ''; });
+  pcs.slice(5, 9).forEach(d => { d.disk_gb = 128; });
+
+  // Three scans, each with the devices that had been seen by then and the few it was the first to record
+  const log = [{ action: 'org_created', detail: 'The demo inventory, ' + TOTAL + ' devices', at: Math.min(...devices.map(d => Date.parse(d.created_at))) - HOUR }];
+  const addScan = (name, subnet, started, took, fresh) => {
+    const found = devices.filter(d => (!subnet || d.subnet === subnet) && Date.parse(d.last_seen) >= started);
+    const added = found.filter(d => d.type === 'desktop' || d.type === 'server').slice(0, fresh);
+    added.forEach((d, i) => {
+      d.created_at = time(started + (i + 1) * MINUTE);
+      d.discovered_by = 'Network scan';
+      log.push({ action: 'device_added', detail: d.name + ', found by the scan', at: started + (i + 1) * MINUTE });
+    });
+    log.push({ action: 'scan_completed', detail: `${name}: ${found.length} devices, ${added.length} new`, at: started + took });
+    return { org_id: orgId, name, subnet: subnet || 'All networks', started_at: time(started), completed_at: time(started + took), status: 'completed', devices_found: found.length, devices_new: added.length, devices_updated: found.length - added.length };
+  };
+  const scans = [
+    addScan('Data center scan', '10.10.2.0/24', now - 3 * DAY_LONG, 12 * MINUTE, 1),
+    addScan('Weekly scan of the office LAN', '10.10.1.0/24', now - DAY_LONG, 8 * MINUTE, 3),
+    addScan('Nightly agent check-in', '', now - 12 * HOUR, 3 * MINUTE, 0)
+  ];
 
   await DB.addMany('devices', 'dev_', devices);
   await DB.addMany('software', 'sw_', software);
   await DB.addMany('user_accts', 'ua_', accounts);
-
-  // Sample scans
-  const scans = [
-    {
-      org_id: orgId,
-      name: 'Weekly scan of the office LAN',
-      subnet: '10.10.1.0/24',
-      credential_id: null,
-      started_at: new Date(Date.now() - 86400000).toISOString(),
-      completed_at: new Date(Date.now() - 86400000 + 480000).toISOString(),
-      status: 'completed',
-      devices_found: 62,
-      devices_new: 3,
-      devices_updated: 59
-    },
-    {
-      org_id: orgId,
-      name: 'Data center scan',
-      subnet: '10.10.2.0/24',
-      credential_id: null,
-      started_at: new Date(Date.now() - 3 * 86400000).toISOString(),
-      completed_at: new Date(Date.now() - 3 * 86400000 + 720000).toISOString(),
-      status: 'completed',
-      devices_found: 18,
-      devices_new: 1,
-      devices_updated: 17
-    },
-    {
-      org_id: orgId,
-      name: 'Nightly agent check in',
-      subnet: 'All networks',
-      credential_id: null,
-      started_at: new Date(Date.now() - 12 * 3600000).toISOString(),
-      completed_at: new Date(Date.now() - 12 * 3600000 + 180000).toISOString(),
-      status: 'completed',
-      devices_found: 87,
-      devices_new: 0,
-      devices_updated: 87
-    }
-  ];
   for (const s of scans) await DB.addScan(s);
-
-  // Audit log
-  await DB.log(orgId, 'org_created', 'Demo inventory created with 87 devices');
-  await DB.log(orgId, 'scan_completed', 'Nightly agent check in: 87 devices updated');
-  await DB.log(orgId, 'device_added', 'Found on the network: ws-fin-234');
+  await DB.addMany('audit_log', 'log_', log.map(e => ({ org_id: orgId, timestamp: time(e.at), action: e.action, detail: e.detail, user: 'demo' })));
 
   return devices;
 }

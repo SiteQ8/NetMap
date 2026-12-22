@@ -23,19 +23,19 @@ There is no server. The inventory is a database in your own browser and nothing 
 |---|---|
 | Devices | Workstations, servers, hypervisors, network devices and firewalls: maker, model, serial number, asset tag, hardware, system, addresses, department, place, owner, purchase, warranty and cost |
 | Software | Every application, its versions and the devices it is on |
-| Accounts | Local and domain accounts on the devices, which of them have administrator rights, and the last sign in |
+| Accounts | Local and domain accounts on the devices, which of them have administrator rights, and the last sign-in |
 | Networks | Name, range, VLAN and the number of devices in each |
 | Credentials | The accounts a real scan would need, by name and kind |
 | Reports | Offline devices, devices not seen for two weeks, systems at the end of support, warranties that are over or end within 90 days, workstations with no owner, missing serial numbers, small disks |
 | Audit log | Every change, when it was made and by which account |
 
-You can add, change and delete devices, sort and filter the list, open one device to see all that is known about it, and save the devices, the software or any report as CSV.
+You can add, change and delete devices, and record the software and the accounts on each. You can sort and filter the list, open one device to see all that is known about it, and save the devices, the software or any report as CSV.
 
 ## What it does not do
 
-- **It does not scan a network.** A web page cannot. The Discovery page is a rehearsal: it shows the steps of a real scan, sends nothing, and adds up to three made up workstations to the inventory, so do not run it in an inventory you rely on.
+- **It does not scan a network.** A web page cannot. The Discovery page is a rehearsal: it shows the steps of a real scan, sends nothing, and adds up to three made-up workstations to the inventory, so do not run it in an inventory you rely on.
 - **It does not protect a secret.** A secret typed under Credentials is scrambled and not encrypted. Do not enter one that is in use.
-- **The sign in is not a lock.** It keeps inventories apart in one browser, with salted SHA-256 for the passwords. Anyone who can open the browser profile can read the database.
+- **The sign-in is not a lock.** It keeps inventories apart in one browser, with salted SHA-256 for the passwords. Anyone who can open the browser profile can read the database.
 - The inventory stays in one browser on one machine. Clearing the site data deletes it, so save it as CSV from time to time.
 
 Record only systems you own or have written permission to test.
@@ -58,11 +58,11 @@ Then open http://localhost:8000.
 
 | File | What it does |
 |---|---|
-| `docs/index.html` | The sign in screen and the frame of the inventory |
+| `docs/index.html` | The sign-in screen and the frame of the inventory |
 | `docs/js/db.js` | The database: nine stores in IndexedDB |
 | `docs/js/app.js` | Accounts, the open inventory, moving between views, saving CSV |
 | `docs/js/views.js` | What each view shows, the forms and the rehearsed scan |
-| `docs/js/seed.js` | The made up inventory of the demo account |
+| `docs/js/seed.js` | The made-up inventory of the demo account |
 
 <!-- about -->
 ## The author and the book
@@ -71,7 +71,7 @@ Then open http://localhost:8000.
 
 NetMap is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
 
-Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). When an operating system nears the end of its support it joins the tool’s reports, and what the book says about old systems is then checked against it. It adds:
+Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). An operating system that nears the end of its support is added to the tool’s reports, and the book takes its examples of old systems from there. It adds:
 
 - A complete asset register to copy, from the serial number to the owner and the end of the warranty (chapter 5, Principles of Security Engineering and Risk)
 - Subnets and the devices in each, the map to draw before a network is segmented (chapter 8, Network and Cloud Security, Residency and Sovereignty)
@@ -87,16 +87,16 @@ The [About page](https://siteq8.github.io/NetMap/about/) shows where each of the
 
 <a href="https://gulfcyber.3li.info/"><img src="docs/about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
 
-&rlm;NetMap سجل لأصول تقنية المعلومات يعمل في المتصفح وتحفظ بياناته فيه، يدون الأجهزة وبرامجها وحساباتها وشبكاتها، ومن في عهدته كل جهاز.
+&rlm;NetMap سجل لأصول تقنية المعلومات يعمل في المتصفح وتحفظ بياناته فيه، يدون الأجهزة وبرامجها وحساباتها وشبكاتها، وصاحب كل جهاز.
 
 أعدها [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
 
 تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
 
-حين يقترب نظام تشغيل من نهاية دعمه يضاف إلى تقارير الأداة، ثم يراجع عليه ما كتب عن الأنظمة القديمة في فصل أمن الأنظمة.
+حين يقترب نظام تشغيل من نهاية دعمه يضاف إلى تقارير الأداة، ومنها تؤخذ أمثلة الأنظمة القديمة في فصل أمن الأنظمة.
 
 - نموذج سجل أصول كامل الحقول، من الرقم التسلسلي إلى صاحب العهدة ونهاية الضمان (الفصل 3، إدارة المخاطر)
-- الشبكات الفرعية وما في كل منها من أجهزة، وهي الخريطة التي ترسم قبل التجزئة (الفصل 7، أمن الشبكات)
+- الشبكات الفرعية وما في كل منها من أجهزة، وهي الخريطة التي ترسم قبل تجزئة الشبكة (الفصل 7، أمن الشبكات)
 - قوائم جاهزة بما يغيب عن الفرق عادة، كالأنظمة التي انتهى دعمها والأجهزة التي لا صاحب لها (الفصل 8، أمن الأنظمة ونقاط النهاية)
 
 في [صفحة عن الأداة](https://siteq8.github.io/NetMap/about/ar/) موضع كل إضافة من فصول الكتاب.

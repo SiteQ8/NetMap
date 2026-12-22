@@ -152,8 +152,8 @@ async function loadCurrentOrgData() {
   APP_STATE.devices = await DB.getDevices(CURRENT_ORG.id);
   APP_STATE.software = await DB.getSoftwareByOrg(CURRENT_ORG.id);
   APP_STATE.user_accts = await DB.getUserAcctsByOrg(CURRENT_ORG.id);
-  APP_STATE.subnets = await DB.getSubnets(CURRENT_ORG.id);
-  APP_STATE.credentials = await DB.getCredentials(CURRENT_ORG.id);
+  APP_STATE.subnets = (await DB.getSubnets(CURRENT_ORG.id)).sort((a, b) => a.cidr.localeCompare(b.cidr, 'en', { numeric: true }));
+  APP_STATE.credentials = (await DB.getCredentials(CURRENT_ORG.id)).sort((a, b) => a.name.localeCompare(b.name));
   APP_STATE.scans = await DB.getScans(CURRENT_ORG.id);
   updateSidebarCounts();
   updateOrgSelector();
@@ -196,7 +196,7 @@ function showView(view) {
     software: ['Software', 'What is installed, and on how many devices'],
     users: ['Accounts', 'Local and domain accounts found on the devices'],
     subnets: ['Networks', 'Subnets, their VLANs and the devices in each'],
-    credentials: ['Credentials', 'The accounts a discovery scan would sign in with'],
+    credentials: ['Credentials', 'The accounts a scan would sign in with'],
     discovery: ['Discovery', 'A rehearsal of a network scan'],
     reports: ['Reports', 'Ready lists of what usually gets missed'],
     audit: ['Audit log', 'Every change made to this inventory, and who made it']
@@ -238,6 +238,9 @@ function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+// Dates in words, so that no one has to ask which number is the month
+function day(d) { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); }
+function dayAndTime(d) { return day(d) + ', ' + new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
 function timeAgo(d) {
   if (!d) return 'never';
   const mins = Math.floor((Date.now() - new Date(d).getTime()) / 60000);
@@ -255,6 +258,15 @@ function statusText(s) {
   const [word, tone] = STATES[s] || ['Unknown', 'dim'];
   return `<span class="state ${tone}">${word}</span>`;
 }
+
+// Whether an address falls in the range of a network, for a device added by hand too
+function inRange(ip, cidr) {
+  const [base, bits = '32'] = String(cidr || '').split('/');
+  const number = a => /^\d+(\.\d+){3}$/.test(a || '') ? a.split('.').reduce((n, x) => n * 256 + Number(x), 0) : NaN;
+  const size = 2 ** (32 - Number(bits));
+  return Math.floor(number(ip) / size) === Math.floor(number(base) / size);
+}
+function networkOf(d) { return APP_STATE.subnets.find(s => inRange(d.ip, s.cidr)); }
 
 const TYPES = { desktop: 'Workstation', server: 'Server', hypervisor: 'Hypervisor', network: 'Network device', firewall: 'Firewall' };
 function typeName(t) { return escapeHtml(TYPES[t] || t || 'Unknown'); }
