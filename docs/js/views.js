@@ -1,773 +1,439 @@
-// ═══════════════════════════════════════
-// NetMap View Renderers
-// ═══════════════════════════════════════
+// NetMap: what each view shows.
 
 const VIEW_RENDERERS = {};
+const DAY = 86400000;
 
-// ═══ DASHBOARD ═══
+// Pieces the views share
+const missing = '<span class="none">Not recorded</span>';
+function orMissing(v) { return v || v === 0 ? escapeHtml(v) : missing; }
+function facts(pairs) { return '<dl class="kv">' + pairs.map(([name, html]) => `<div><dt>${name}</dt><dd>${html}</dd></div>`).join('') + '</dl>'; }
+function figures(list, three) {
+  return `<dl class="figures${three ? ' three' : ''}">` + list.map(([name, value, note, tone]) =>
+    `<div><dt>${name}</dt><dd class="${value && tone ? tone : ''}">${value}</dd>${note ? `<dd>${note}</dd>` : ''}</div>`).join('') + '</dl>';
+}
+function bars(rows) {
+  const most = rows.length ? rows[0][1] : 1;
+  return '<ul class="bars">' + rows.map(([name, count]) =>
+    `<li><span>${escapeHtml(name)}</span><span class="track"><span style="width:${(count / most * 100).toFixed(0)}%"></span></span><b>${count}</b></li>`).join('') + '</ul>';
+}
+function countBy(list, key, none) {
+  const counts = {};
+  list.forEach(x => { const k = x[key] || none; counts[k] = (counts[k] || 0) + 1; });
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+}
+function part(title, note, html, id) {
+  return `<section class="part"${id ? ` id="${id}"` : ''}><div class="part-head"><h2>${title}</h2>${note ? `<span>${note}</span>` : ''}</div>${html}</section>`;
+}
+function emptyRow(columns, words) { return `<tr><td colspan="${columns}"><p class="empty">${words}</p></td></tr>`; }
+function field(label, id, attrs) { return `<label class="field"><span>${label}</span><input class="input" id="${id}" ${attrs || ''}></label>`; }
+function choice(label, id, options, chosen) {
+  return `<label class="field"><span>${label}</span><select class="select" id="${id}">` + options.map(([value, word]) =>
+    `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}>${escapeHtml(word)}</option>`).join('') + '</select></label>';
+}
+const newestFirst = scans => [...scans].sort((a, b) => (b.started_at || '').localeCompare(a.started_at || ''));
+const endsWithin = (d, from, to) => { const t = d.warranty_expiry ? new Date(d.warranty_expiry).getTime() : NaN; return t > from && t < to; };
+
+// Overview
 VIEW_RENDERERS.dashboard = function() {
-  const devices = APP_STATE.devices;
-  const software = APP_STATE.software;
-  const up = devices.filter(d => d.status === 'up').length;
-  const down = devices.filter(d => d.status === 'down').length;
-  const warn = devices.filter(d => d.status === 'warn').length;
-  const uniqueSoftware = new Set(software.map(s => s.name)).size;
-
-  // Warranty expiring in 90 days
+  const { devices, software, user_accts } = APP_STATE;
   const now = Date.now();
-  const soon = devices.filter(d => {
-    if (!d.warranty_expiry) return false;
-    const exp = new Date(d.warranty_expiry).getTime();
-    return exp > now && exp < now + 90 * 86400000;
-  }).length;
-  const expired = devices.filter(d => d.warranty_expiry && new Date(d.warranty_expiry).getTime() < now).length;
+  const inState = s => devices.filter(d => d.status === s).length;
+  const systems = countBy(devices, 'os', 'Unknown');
+  const departments = countBy(devices, 'department', 'No department').slice(0, 8);
+  const recent = newestFirst(APP_STATE.scans).slice(0, 5);
+  const accounts = new Set(user_accts.map(u => u.username)).size;
 
-  // OS distribution
-  const osCounts = {};
-  devices.forEach(d => {
-    const key = d.os || 'Unknown';
-    osCounts[key] = (osCounts[key] || 0) + 1;
-  });
-  const osSorted = Object.entries(osCounts).sort((a,b) => b[1] - a[1]);
-  const maxOs = osSorted[0] ? osSorted[0][1] : 1;
-
-  // Type distribution
-  const typeCounts = {};
-  devices.forEach(d => {
-    const key = d.type || 'Unknown';
-    typeCounts[key] = (typeCounts[key] || 0) + 1;
-  });
-
-  // Department distribution
-  const deptCounts = {};
-  devices.forEach(d => {
-    const key = d.department || 'Unassigned';
-    deptCounts[key] = (deptCounts[key] || 0) + 1;
-  });
-  const deptSorted = Object.entries(deptCounts).sort((a,b) => b[1] - a[1]).slice(0, 8);
-  const maxDept = deptSorted[0] ? deptSorted[0][1] : 1;
-
-  // Recent scans
-  const recentScans = [...APP_STATE.scans].sort((a,b) => (b.started_at || '').localeCompare(a.started_at || '')).slice(0, 5);
-
-  const el = document.getElementById('view-dashboard');
-  el.innerHTML = `
-    <div class="stats">
-      <div class="stat">
-        <div class="stat-icon">💻</div>
-        <div class="stat-label">Total Devices</div>
-        <div class="stat-value">${devices.length}</div>
-        <div class="stat-meta">${Object.keys(typeCounts).length} types tracked</div>
-      </div>
-      <div class="stat green">
-        <div class="stat-icon">✓</div>
-        <div class="stat-label">Online</div>
-        <div class="stat-value">${up}</div>
-        <div class="stat-meta">${devices.length ? Math.round(up/devices.length*100) : 0}% reachable</div>
-      </div>
-      <div class="stat warn">
-        <div class="stat-icon">⚠</div>
-        <div class="stat-label">Warning</div>
-        <div class="stat-value">${warn}</div>
-        <div class="stat-meta">Not seen recently</div>
-      </div>
-      <div class="stat crit">
-        <div class="stat-icon">✕</div>
-        <div class="stat-label">Offline</div>
-        <div class="stat-value">${down}</div>
-        <div class="stat-meta">Needs attention</div>
-      </div>
-    </div>
-
-    <div class="stats">
-      <div class="stat info">
-        <div class="stat-icon">📦</div>
-        <div class="stat-label">Unique Software</div>
-        <div class="stat-value">${uniqueSoftware}</div>
-        <div class="stat-meta">${software.length} installations</div>
-      </div>
-      <div class="stat info">
-        <div class="stat-icon">👥</div>
-        <div class="stat-label">User Accounts</div>
-        <div class="stat-value">${new Set(APP_STATE.user_accts.map(u => u.username)).size}</div>
-        <div class="stat-meta">${APP_STATE.user_accts.length} total across devices</div>
-      </div>
-      <div class="stat warn">
-        <div class="stat-icon">📅</div>
-        <div class="stat-label">Warranty &lt; 90 Days</div>
-        <div class="stat-value">${soon}</div>
-        <div class="stat-meta">Plan refresh</div>
-      </div>
-      <div class="stat crit">
-        <div class="stat-icon">⏱</div>
-        <div class="stat-label">Warranty Expired</div>
-        <div class="stat-value">${expired}</div>
-        <div class="stat-meta">Out of support</div>
-      </div>
-    </div>
-
+  document.getElementById('view-dashboard').innerHTML = figures([
+      ['Devices', devices.length, 'of ' + plural(new Set(devices.map(d => d.type)).size, 'kind')],
+      ['Online', inState('up'), (devices.length ? Math.round(inState('up') / devices.length * 100) : 0) + '% of them'],
+      ['Not seen lately', inState('warn'), 'worth a look', 'warn'],
+      ['Offline', inState('down'), 'not answering', 'crit'],
+      ['Applications', new Set(software.map(s => s.name)).size, plural(software.length, 'installation')],
+      ['Accounts', accounts, user_accts.length + ' across the devices'],
+      ['Warranty ends soon', devices.filter(d => endsWithin(d, now, now + 90 * DAY)).length, 'within 90 days', 'warn'],
+      ['Warranty over', devices.filter(d => endsWithin(d, 0, now)).length, 'no longer covered', 'crit']
+    ]) + `
     <div class="split">
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">🖥 Operating Systems</div>
-          <div class="card-sub">${osSorted.length} distinct</div>
-        </div>
-        <div class="chart-bars">
-          ${osSorted.slice(0, 10).map(([os, count]) => `
-            <div class="chart-bar">
-              <div class="chart-bar-label" title="${escapeHtml(os)}">${escapeHtml(os)}</div>
-              <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${(count/maxOs*100).toFixed(0)}%"></div></div>
-              <div class="chart-bar-val">${count}</div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">🏢 Departments</div>
-          <div class="card-sub">Device allocation</div>
-        </div>
-        <div class="chart-bars">
-          ${deptSorted.map(([dept, count]) => `
-            <div class="chart-bar">
-              <div class="chart-bar-label">${escapeHtml(dept)}</div>
-              <div class="chart-bar-track"><div class="chart-bar-fill green" style="width:${(count/maxDept*100).toFixed(0)}%"></div></div>
-              <div class="chart-bar-val">${count}</div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
+      ${part('Operating systems', systems.length + ' in use', bars(systems.slice(0, 10)), 'part-systems')}
+      ${part('Departments', 'devices in each', bars(departments), 'part-departments')}
     </div>
-
     <div class="split">
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">📡 Recent Scans</div>
-          <button class="btn primary" onclick="showView('discovery')">Run New Scan →</button>
-        </div>
-        ${recentScans.length ? recentScans.map(s => `
-          <div style="padding:11px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px">
-            <div style="flex:1;min-width:0">
-              <div style="font-size:.78rem;font-weight:600">${escapeHtml(s.name)}</div>
-              <div style="font-size:.62rem;color:var(--tx3);font-family:var(--m);margin-top:3px">${escapeHtml(s.subnet)} · ${timeAgo(s.started_at)}</div>
-            </div>
-            <div style="text-align:right">
-              <div style="font-size:.72rem;font-weight:700;color:var(--acc)">${s.devices_found} found</div>
-              <div style="font-size:.58rem;color:var(--green);font-family:var(--m)">+${s.devices_new} new</div>
-            </div>
-          </div>
-        `).join('') : '<div class="empty"><div class="empty-icon">📡</div>No scans yet</div>'}
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">⚡ Quick Actions</div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <button class="btn" onclick="openAddDeviceModal()" style="padding:14px;justify-content:center">➕ Add Device</button>
-          <button class="btn" onclick="showView('devices')" style="padding:14px;justify-content:center">📋 View All</button>
-          <button class="btn" onclick="showView('discovery')" style="padding:14px;justify-content:center">📡 Discovery</button>
-          <button class="btn" onclick="showView('reports')" style="padding:14px;justify-content:center">📊 Reports</button>
-          <button class="btn" onclick="exportDevicesCSV()" style="padding:14px;justify-content:center">↧ Export CSV</button>
-          <button class="btn" onclick="showView('credentials')" style="padding:14px;justify-content:center">🔐 Credentials</button>
-        </div>
-      </div>
-    </div>
-  `;
+      ${part('Last scans', '', recent.length ? '<ul class="rows">' + recent.map(s => `
+        <li><p><b>${escapeHtml(s.name)}</b><span>${escapeHtml(s.subnet)}, ${timeAgo(s.started_at)}</span></p>
+        <p class="end"><b>${s.devices_found} found</b><span>${s.devices_new} new</span></p></li>`).join('') + '</ul>' : '<p class="empty">No scan yet</p>', 'part-scans')}
+      ${part('What to do next', '', `<div class="doing">
+        <button type="button" class="btn primary" onclick="openAddDeviceModal()">Add a device</button>
+        <button type="button" class="btn" onclick="exportDevicesCSV()">Save the devices as CSV</button>
+        <button type="button" class="btn" onclick="showView('reports')">Open the reports</button>
+        <button type="button" class="btn" onclick="showView('discovery')">Rehearse a scan</button>
+      </div>`, 'part-next')}
+    </div>`;
 };
 
-// ═══ DEVICES ═══
+// Devices
 VIEW_RENDERERS.devices = function() {
-  const el = document.getElementById('view-devices');
-  el.innerHTML = `
+  const f = APP_STATE.filters;
+  const departments = [...new Set(APP_STATE.devices.map(d => d.department).filter(Boolean))].sort();
+  const pick = (id, label, all, options, chosen) => `<select class="select" id="${id}" aria-label="${label}"><option value="">${all}</option>` +
+    options.map(([v, w]) => `<option value="${escapeHtml(v)}"${v === chosen ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('') + '</select>';
+  const columns = [['status', 'State'], ['name', 'Name'], ['type', 'Kind'], ['os', 'System'], ['ip', 'Address'], ['department', 'Department'], ['assigned_to', 'Assigned to'], ['last_seen', 'Last seen']];
+
+  document.getElementById('view-devices').innerHTML = `
     <div class="filter-bar">
-      <div class="search"><input id="dev-search" placeholder="Search by name, IP, MAC, serial, user..." value="${escapeHtml(APP_STATE.filters.search)}"></div>
-      <div class="fb-group">
-        <select class="select" id="dev-type">
-          <option value="">All Types</option>
-          <option value="desktop">Desktop</option>
-          <option value="server">Server</option>
-          <option value="hypervisor">Hypervisor</option>
-          <option value="network">Network</option>
-          <option value="firewall">Firewall</option>
-        </select>
-      </div>
-      <div class="fb-group">
-        <select class="select" id="dev-status">
-          <option value="">All Status</option>
-          <option value="up">Online</option>
-          <option value="warn">Warning</option>
-          <option value="down">Offline</option>
-        </select>
-      </div>
-      <div class="fb-group">
-        <select class="select" id="dev-dept">
-          <option value="">All Departments</option>
-        </select>
-      </div>
-      <button class="btn primary" onclick="openAddDeviceModal()">➕ Add Device</button>
-      <button class="btn" onclick="exportDevicesCSV()">↧ Export</button>
+      <input class="input" id="dev-search" aria-label="Search the devices" placeholder="Name, address or person" value="${escapeHtml(f.search)}">
+      ${pick('dev-type', 'Kind', 'Every kind', Object.entries(TYPES), f.type)}
+      ${pick('dev-status', 'State', 'Every state', Object.entries(STATES).map(([k, v]) => [k, v[0]]), f.status)}
+      ${pick('dev-dept', 'Department', 'Every department', departments.map(d => [d, d]), f.dept)}
+      <button type="button" class="btn" onclick="exportDevicesCSV()">Save as CSV</button>
+      <button type="button" class="btn primary" onclick="openAddDeviceModal()">Add a device</button>
     </div>
-    <div class="card" style="padding:0;overflow:hidden">
-      <div style="overflow:auto;max-height:calc(100vh - 240px)">
-        <table class="tbl">
-          <thead><tr>
-            <th data-sort="status">●</th>
-            <th data-sort="name">Name</th>
-            <th data-sort="type">Type</th>
-            <th data-sort="os">OS</th>
-            <th data-sort="ip">IP</th>
-            <th data-sort="department">Department</th>
-            <th data-sort="assigned_to">Assigned</th>
-            <th data-sort="last_seen">Last Seen</th>
-            <th class="actions">Actions</th>
-          </tr></thead>
-          <tbody id="dev-body"></tbody>
-        </table>
-      </div>
+    <div class="sheet tall">
+      <table class="tbl">
+        <thead><tr>${columns.map(([k, w]) => `<th data-sort="${k}"><button type="button">${w}</button></th>`).join('')}<th></th></tr></thead>
+        <tbody id="dev-body"></tbody>
+      </table>
     </div>
-    <div id="dev-footer" style="padding:10px 16px;font-size:.68rem;color:var(--tx3);font-family:var(--m);text-align:right"></div>
-  `;
+    <p id="dev-footer" class="under"></p>`;
 
-  // Populate department filter
-  const depts = [...new Set(APP_STATE.devices.map(d => d.department).filter(Boolean))].sort();
-  const deptSel = document.getElementById('dev-dept');
-  depts.forEach(d => {
-    const opt = document.createElement('option');
-    opt.value = d;
-    opt.textContent = d;
-    deptSel.appendChild(opt);
+  [['dev-search', 'input', 'search'], ['dev-type', 'change', 'type'], ['dev-status', 'change', 'status'], ['dev-dept', 'change', 'dept']].forEach(([id, event, key]) => {
+    document.getElementById(id).addEventListener(event, e => { APP_STATE.filters[key] = e.target.value; renderDevicesTable(); });
   });
-  deptSel.value = APP_STATE.filters.dept || '';
-  document.getElementById('dev-type').value = APP_STATE.filters.type || '';
-  document.getElementById('dev-status').value = APP_STATE.filters.status || '';
-
-  document.getElementById('dev-search').addEventListener('input', e => {
-    APP_STATE.filters.search = e.target.value;
-    renderDevicesTable();
-  });
-  document.getElementById('dev-type').addEventListener('change', e => {
-    APP_STATE.filters.type = e.target.value;
-    renderDevicesTable();
-  });
-  document.getElementById('dev-status').addEventListener('change', e => {
-    APP_STATE.filters.status = e.target.value;
-    renderDevicesTable();
-  });
-  document.getElementById('dev-dept').addEventListener('change', e => {
-    APP_STATE.filters.dept = e.target.value;
-    renderDevicesTable();
-  });
-
-  // Sortable columns
   document.querySelectorAll('[data-sort]').forEach(th => {
     th.addEventListener('click', () => {
-      const f = th.dataset.sort;
-      if (APP_STATE.sort.field === f) APP_STATE.sort.asc = !APP_STATE.sort.asc;
-      else { APP_STATE.sort.field = f; APP_STATE.sort.asc = true; }
+      const by = th.dataset.sort;
+      if (APP_STATE.sort.field === by) APP_STATE.sort.asc = !APP_STATE.sort.asc;
+      else APP_STATE.sort = { field: by, asc: true };
       renderDevicesTable();
     });
   });
-
   renderDevicesTable();
 };
 
 function renderDevicesTable() {
   const f = APP_STATE.filters;
   const search = f.search.toLowerCase();
-  let list = APP_STATE.devices.filter(d => {
+  const list = APP_STATE.devices.filter(d => {
     if (f.type && d.type !== f.type) return false;
     if (f.status && d.status !== f.status) return false;
     if (f.dept && d.department !== f.dept) return false;
-    if (search) {
-      const hay = [d.name, d.hostname, d.ip, d.mac, d.serial, d.asset_tag, d.assigned_to, d.os, d.department, d.location].filter(Boolean).join(' ').toLowerCase();
-      if (!hay.includes(search)) return false;
-    }
-    return true;
+    if (!search) return true;
+    return [d.name, d.hostname, d.ip, d.mac, d.serial, d.asset_tag, d.assigned_to, d.os, d.department, d.location].filter(Boolean).join(' ').toLowerCase().includes(search);
   });
 
-  const { field, asc } = APP_STATE.sort;
+  const { field: by, asc } = APP_STATE.sort;
   list.sort((a, b) => {
-    const av = a[field] || '';
-    const bv = b[field] || '';
-    if (av < bv) return asc ? -1 : 1;
-    if (av > bv) return asc ? 1 : -1;
-    return 0;
+    const x = a[by] || '', y = b[by] || '';
+    return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1);
   });
-
   document.querySelectorAll('[data-sort]').forEach(th => {
-    th.classList.remove('sorted', 'asc');
-    if (th.dataset.sort === field) {
-      th.classList.add('sorted');
-      if (asc) th.classList.add('asc');
-    }
+    const on = th.dataset.sort === by;
+    th.classList.toggle('sorted', on);
+    th.classList.toggle('asc', on && asc);
+    if (on) th.setAttribute('aria-sort', asc ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
   });
 
   const body = document.getElementById('dev-body');
-  if (!list.length) {
-    body.innerHTML = '<tr><td colspan="9"><div class="empty"><div class="empty-icon">💻</div>No devices match the current filter</div></td></tr>';
-  } else {
-    body.innerHTML = list.map(d => `
-      <tr onclick="showDeviceDetail('${d.id}')">
-        <td>${statusBadge(d.status)}</td>
-        <td><strong>${escapeHtml(d.name)}</strong><div style="font-size:.58rem;color:var(--tx3);font-family:var(--m);margin-top:2px">${escapeHtml(d.hostname || '')}</div></td>
-        <td>${typeBadge(d.type)}</td>
-        <td><div style="font-size:.72rem">${escapeHtml(d.os || '')}</div><div style="font-size:.58rem;color:var(--tx3);font-family:var(--m);margin-top:2px">${escapeHtml(d.os_version || '')}</div></td>
-        <td class="mono">${escapeHtml(d.ip || '')}</td>
-        <td>${escapeHtml(d.department || '—')}</td>
-        <td>${escapeHtml(d.assigned_to || '—')}</td>
-        <td class="mono" style="font-size:.62rem">${timeAgo(d.last_seen)}</td>
-        <td class="actions" onclick="event.stopPropagation()">
-          <button class="btn" onclick="openEditDeviceModal('${d.id}')">Edit</button>
-        </td>
-      </tr>
-    `).join('');
-  }
-
-  document.getElementById('dev-footer').textContent = `Showing ${list.length} of ${APP_STATE.devices.length} devices`;
+  if (!body) return;
+  body.innerHTML = list.length ? list.map(d => `
+    <tr onclick="showDeviceDetail('${d.id}')">
+      <td>${statusText(d.status)}</td>
+      <td class="whole"><button type="button" class="open">${escapeHtml(d.name)}</button><span>${escapeHtml(d.hostname || '')}</span></td>
+      <td>${typeName(d.type)}</td>
+      <td>${escapeHtml(d.os || '')}<span>${escapeHtml(d.os_version || '')}</span></td>
+      <td class="mono whole">${escapeHtml(d.ip || '')}</td>
+      <td>${escapeHtml(d.department || '')}</td>
+      <td>${escapeHtml(d.assigned_to || '')}</td>
+      <td class="whole">${timeAgo(d.last_seen)}</td>
+      <td class="end" onclick="event.stopPropagation()"><button type="button" class="btn" onclick="openEditDeviceModal('${d.id}')">Edit</button></td>
+    </tr>`).join('') : emptyRow(9, APP_STATE.devices.length ? 'No device matches' : 'No device yet');
+  document.getElementById('dev-footer').textContent = `${list.length} of ${plural(APP_STATE.devices.length, 'device')}`;
 }
 
-// ═══ SOFTWARE ═══
+// Software
 VIEW_RENDERERS.software = function() {
-  const el = document.getElementById('view-software');
-  // Aggregate by name
   const grouped = {};
   APP_STATE.software.forEach(s => {
     const key = s.name + '::' + s.publisher;
-    if (!grouped[key]) {
-      grouped[key] = { name: s.name, publisher: s.publisher, versions: new Set(), devices: new Set(), count: 0 };
-    }
-    grouped[key].versions.add(s.version);
-    grouped[key].devices.add(s.device_id);
-    grouped[key].count++;
+    const g = grouped[key] = grouped[key] || { name: s.name, publisher: s.publisher, versions: new Set(), devices: new Set() };
+    g.versions.add(s.version);
+    g.devices.add(s.device_id);
   });
-  const list = Object.values(grouped).sort((a,b) => b.count - a.count);
+  const list = Object.values(grouped).sort((a, b) => b.devices.size - a.devices.size);
 
-  el.innerHTML = `
+  document.getElementById('view-software').innerHTML = figures([
+      ['Applications', list.length], ['Installations', APP_STATE.software.length], ['Publishers', new Set(list.map(l => l.publisher)).size]
+    ], true) + `
     <div class="filter-bar">
-      <div class="search"><input id="sw-search" placeholder="Search software by name or publisher..."></div>
-      <button class="btn" onclick="exportSoftwareCSV()">↧ Export CSV</button>
+      <input class="input" id="sw-search" aria-label="Search the software" placeholder="Application or publisher">
+      <button type="button" class="btn" onclick="exportSoftwareCSV()">Save as CSV</button>
     </div>
-    <div class="stats" style="grid-template-columns:repeat(3,1fr)">
-      <div class="stat"><div class="stat-label">Unique Applications</div><div class="stat-value">${list.length}</div><div class="stat-meta">Across fleet</div></div>
-      <div class="stat info"><div class="stat-label">Total Installations</div><div class="stat-value">${APP_STATE.software.length}</div><div class="stat-meta">All devices</div></div>
-      <div class="stat warn"><div class="stat-label">Publishers</div><div class="stat-value">${new Set(list.map(l => l.publisher)).size}</div><div class="stat-meta">Distinct vendors</div></div>
-    </div>
-    <div class="card" style="padding:0;overflow:hidden">
-      <table class="tbl">
-        <thead><tr><th>Software</th><th>Publisher</th><th>Versions</th><th class="num">Devices</th></tr></thead>
-        <tbody id="sw-body"></tbody>
-      </table>
-    </div>
-  `;
+    <div class="sheet"><table class="tbl">
+      <thead><tr><th>Application</th><th>Publisher</th><th>Versions</th><th class="num">Devices</th></tr></thead>
+      <tbody id="sw-body"></tbody>
+    </table></div>`;
 
-  function renderSw() {
-    const q = (document.getElementById('sw-search').value || '').toLowerCase();
-    const filtered = list.filter(s => !q || s.name.toLowerCase().includes(q) || (s.publisher||'').toLowerCase().includes(q));
-    const body = document.getElementById('sw-body');
-    if (!filtered.length) {
-      body.innerHTML = '<tr><td colspan="4"><div class="empty"><div class="empty-icon">📦</div>No software matches filter</div></td></tr>';
-      return;
-    }
-    body.innerHTML = filtered.map(s => `
-      <tr onclick="showSoftwareDetail('${escapeHtml(s.name).replace(/'/g,"\\'")}')">
-        <td><strong>${escapeHtml(s.name)}</strong></td>
-        <td style="color:var(--tx3)">${escapeHtml(s.publisher)}</td>
-        <td><div style="display:flex;flex-wrap:wrap;gap:4px">${[...s.versions].slice(0,3).map(v => '<span class="badge b-mute">'+escapeHtml(v)+'</span>').join('')}${s.versions.size > 3 ? '<span class="badge b-acc">+' + (s.versions.size - 3) + '</span>' : ''}</div></td>
-        <td class="num"><strong style="color:var(--acc)">${s.devices.size}</strong></td>
-      </tr>
-    `).join('');
-  }
-  document.getElementById('sw-search').addEventListener('input', renderSw);
-  renderSw();
+  const draw = () => {
+    const q = document.getElementById('sw-search').value.toLowerCase();
+    const found = list.filter(s => !q || s.name.toLowerCase().includes(q) || (s.publisher || '').toLowerCase().includes(q));
+    document.getElementById('sw-body').innerHTML = found.length ? found.map(s => `
+      <tr onclick="showSoftwareDetail('${escapeHtml(s.name).replace(/'/g, "\\'")}')">
+        <td><button type="button" class="open">${escapeHtml(s.name)}</button></td>
+        <td>${escapeHtml(s.publisher)}</td>
+        <td>${[...s.versions].slice(0, 3).map(escapeHtml).join(', ')}${s.versions.size > 3 ? ' and ' + (s.versions.size - 3) + ' more' : ''}</td>
+        <td class="num">${s.devices.size}</td>
+      </tr>`).join('') : emptyRow(4, 'No application matches');
+  };
+  document.getElementById('sw-search').addEventListener('input', draw);
+  draw();
 };
 
-// ═══ USERS ═══
+// Accounts
 VIEW_RENDERERS.users = function() {
-  const el = document.getElementById('view-users');
-  // Group by username
   const grouped = {};
   APP_STATE.user_accts.forEach(u => {
-    if (!grouped[u.username]) {
-      grouped[u.username] = { username: u.username, full_name: u.full_name, devices: new Set(), is_admin: false, last_login: null, source: u.source };
-    }
-    grouped[u.username].devices.add(u.device_id);
-    if (u.is_admin) grouped[u.username].is_admin = true;
-    if (!grouped[u.username].last_login || (u.last_login && u.last_login > grouped[u.username].last_login)) {
-      grouped[u.username].last_login = u.last_login;
-    }
+    const g = grouped[u.username] = grouped[u.username] || { username: u.username, full_name: u.full_name, devices: new Set(), is_admin: false, last_login: null, source: u.source };
+    g.devices.add(u.device_id);
+    if (u.is_admin) g.is_admin = true;
+    if (u.last_login && (!g.last_login || u.last_login > g.last_login)) g.last_login = u.last_login;
   });
-  const list = Object.values(grouped).sort((a,b) => b.devices.size - a.devices.size);
+  const list = Object.values(grouped).sort((a, b) => b.devices.size - a.devices.size);
 
-  el.innerHTML = `
-    <div class="filter-bar">
-      <div class="search"><input id="usr-search" placeholder="Search users..."></div>
-    </div>
-    <div class="stats" style="grid-template-columns:repeat(3,1fr)">
-      <div class="stat"><div class="stat-label">Unique Accounts</div><div class="stat-value">${list.length}</div></div>
-      <div class="stat warn"><div class="stat-label">Admin Accounts</div><div class="stat-value">${list.filter(u => u.is_admin).length}</div></div>
-      <div class="stat info"><div class="stat-label">Domain Accounts</div><div class="stat-value">${list.filter(u => u.source === 'domain').length}</div></div>
-    </div>
-    <div class="card" style="padding:0;overflow:hidden">
-      <table class="tbl">
-        <thead><tr><th>Username</th><th>Full Name</th><th>Source</th><th>Admin</th><th class="num">Devices</th><th>Last Login</th></tr></thead>
-        <tbody id="usr-body"></tbody>
-      </table>
-    </div>
-  `;
+  document.getElementById('view-users').innerHTML = figures([
+      ['Accounts', list.length], ['With administrator rights', list.filter(u => u.is_admin).length, '', 'warn'], ['From the domain', list.filter(u => u.source === 'domain').length]
+    ], true) + `
+    <div class="filter-bar"><input class="input" id="usr-search" aria-label="Search the accounts" placeholder="Username or full name"></div>
+    <div class="sheet"><table class="tbl">
+      <thead><tr><th>Username</th><th>Full name</th><th>Source</th><th>Rights</th><th class="num">Devices</th><th>Last sign in</th></tr></thead>
+      <tbody id="usr-body"></tbody>
+    </table></div>`;
 
-  function renderUsers() {
-    const q = (document.getElementById('usr-search').value || '').toLowerCase();
-    const filtered = list.filter(u => !q || u.username.toLowerCase().includes(q) || (u.full_name||'').toLowerCase().includes(q));
-    const body = document.getElementById('usr-body');
-    if (!filtered.length) {
-      body.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-icon">👥</div>No users match filter</div></td></tr>';
-      return;
-    }
-    body.innerHTML = filtered.map(u => `
+  const draw = () => {
+    const q = document.getElementById('usr-search').value.toLowerCase();
+    const found = list.filter(u => !q || u.username.toLowerCase().includes(q) || (u.full_name || '').toLowerCase().includes(q));
+    document.getElementById('usr-body').innerHTML = found.length ? found.map(u => `
       <tr>
-        <td><strong class="mono">${escapeHtml(u.username)}</strong></td>
-        <td>${escapeHtml(u.full_name || '—')}</td>
-        <td><span class="badge ${u.source === 'domain' ? 'b-info' : 'b-mute'}">${escapeHtml(u.source || 'local')}</span></td>
-        <td>${u.is_admin ? '<span class="badge b-warn">ADMIN</span>' : '<span class="badge b-mute">user</span>'}</td>
-        <td class="num"><strong>${u.devices.size}</strong></td>
-        <td class="mono" style="font-size:.62rem">${timeAgo(u.last_login)}</td>
-      </tr>
-    `).join('');
-  }
-  document.getElementById('usr-search').addEventListener('input', renderUsers);
-  renderUsers();
+        <td><b>${escapeHtml(u.username)}</b></td>
+        <td>${escapeHtml(u.full_name || '')}</td>
+        <td>${u.source === 'domain' ? 'Domain' : 'Local'}</td>
+        <td>${u.is_admin ? '<span class="state warn">Administrator</span>' : 'User'}</td>
+        <td class="num">${u.devices.size}</td>
+        <td>${timeAgo(u.last_login)}</td>
+      </tr>`).join('') : emptyRow(6, 'No account matches');
+  };
+  document.getElementById('usr-search').addEventListener('input', draw);
+  draw();
 };
 
-// ═══ SUBNETS ═══
+// Networks
 VIEW_RENDERERS.subnets = function() {
-  const el = document.getElementById('view-subnets');
-  const subnets = APP_STATE.subnets;
-  // Count devices per subnet
-  const deviceCounts = {};
-  APP_STATE.devices.forEach(d => {
-    if (d.subnet) deviceCounts[d.subnet] = (deviceCounts[d.subnet] || 0) + 1;
-  });
-
-  el.innerHTML = `
-    <div class="filter-bar">
-      <button class="btn primary" onclick="openAddSubnetModal()">➕ Add Network</button>
-    </div>
-    <div class="card" style="padding:0;overflow:hidden">
-      <table class="tbl">
-        <thead><tr><th>Name</th><th>CIDR</th><th>VLAN</th><th>Description</th><th class="num">Devices</th><th class="actions">Actions</th></tr></thead>
-        <tbody>
-          ${subnets.length ? subnets.map(s => `
-            <tr>
-              <td><strong>${escapeHtml(s.name)}</strong></td>
-              <td class="mono">${escapeHtml(s.cidr)}</td>
-              <td class="mono">${s.vlan || '—'}</td>
-              <td style="color:var(--tx3)">${escapeHtml(s.description || '')}</td>
-              <td class="num"><strong style="color:var(--acc)">${deviceCounts[s.cidr] || 0}</strong></td>
-              <td class="actions"><button class="btn" onclick="deleteSubnet('${s.id}')">Delete</button></td>
-            </tr>
-          `).join('') : '<tr><td colspan="6"><div class="empty"><div class="empty-icon">🌐</div>No networks configured</div></td></tr>'}
-        </tbody>
-      </table>
-    </div>
-  `;
+  const inSubnet = Object.fromEntries(countBy(APP_STATE.devices.filter(d => d.subnet), 'subnet'));
+  document.getElementById('view-subnets').innerHTML = `
+    <div class="filter-bar"><button type="button" class="btn primary" onclick="openAddSubnetModal()">Add a network</button></div>
+    <div class="sheet"><table class="tbl">
+      <thead><tr><th>Name</th><th>Range</th><th>VLAN</th><th>Description</th><th class="num">Devices</th><th></th></tr></thead>
+      <tbody>${APP_STATE.subnets.length ? APP_STATE.subnets.map(s => `
+        <tr>
+          <td><b>${escapeHtml(s.name)}</b></td>
+          <td class="mono">${escapeHtml(s.cidr)}</td>
+          <td class="mono">${s.vlan || ''}</td>
+          <td>${escapeHtml(s.description || '')}</td>
+          <td class="num">${inSubnet[s.cidr] || 0}</td>
+          <td class="end"><button type="button" class="btn" onclick="deleteSubnet('${s.id}')">Delete</button></td>
+        </tr>`).join('') : emptyRow(6, 'No network yet')}</tbody>
+    </table></div>`;
 };
 
-// ═══ CREDENTIALS ═══
+// Credentials
+const CREDENTIAL_TYPES = { ssh: 'SSH', wmi: 'WMI (Windows)', snmp: 'SNMP', api: 'API token' };
 VIEW_RENDERERS.credentials = function() {
-  const el = document.getElementById('view-credentials');
-  el.innerHTML = `
-    <div class="alert warn"><span>🔐</span><span>Credentials are used by discovery scans to authenticate to target devices. In this demo, secrets are stored encrypted in your local browser database.</span></div>
-    <div class="filter-bar">
-      <button class="btn primary" onclick="openAddCredentialModal()">➕ Add Credential</button>
-    </div>
-    <div class="card" style="padding:0;overflow:hidden">
-      <table class="tbl">
-        <thead><tr><th>Name</th><th>Type</th><th>Username</th><th>Description</th><th class="actions">Actions</th></tr></thead>
-        <tbody>
-          ${APP_STATE.credentials.length ? APP_STATE.credentials.map(c => `
-            <tr>
-              <td><strong>${escapeHtml(c.name)}</strong></td>
-              <td><span class="badge b-info">${escapeHtml(c.type)}</span></td>
-              <td class="mono">${escapeHtml(c.username)}</td>
-              <td style="color:var(--tx3)">${escapeHtml(c.description || '')}</td>
-              <td class="actions"><button class="btn" onclick="deleteCredential('${c.id}')">Delete</button></td>
-            </tr>
-          `).join('') : '<tr><td colspan="5"><div class="empty"><div class="empty-icon">🔐</div>No credentials configured</div></td></tr>'}
-        </tbody>
-      </table>
-    </div>
-  `;
+  document.getElementById('view-credentials').innerHTML = `
+    <p class="say">This list shows which accounts a scan would need. The scan in NetMap is a rehearsal and uses none of them, and a secret typed here is only scrambled, not encrypted, so do not enter one that is in use.</p>
+    <div class="filter-bar"><button type="button" class="btn primary" onclick="openAddCredentialModal()">Add a credential</button></div>
+    <div class="sheet"><table class="tbl">
+      <thead><tr><th>Name</th><th>Kind</th><th>Username</th><th>Description</th><th></th></tr></thead>
+      <tbody>${APP_STATE.credentials.length ? APP_STATE.credentials.map(c => `
+        <tr>
+          <td><b>${escapeHtml(c.name)}</b></td>
+          <td>${escapeHtml(CREDENTIAL_TYPES[c.type] || c.type)}</td>
+          <td class="mono">${escapeHtml(c.username)}</td>
+          <td>${escapeHtml(c.description || '')}</td>
+          <td class="end"><button type="button" class="btn" onclick="deleteCredential('${c.id}')">Delete</button></td>
+        </tr>`).join('') : emptyRow(5, 'No credential yet')}</tbody>
+    </table></div>`;
 };
 
-// ═══ DISCOVERY ═══
+// Discovery
 VIEW_RENDERERS.discovery = function() {
-  const el = document.getElementById('view-discovery');
-  el.innerHTML = `
+  const { subnets, credentials } = APP_STATE;
+  document.getElementById('view-discovery').innerHTML = `
+    <p class="say">A web page cannot scan a network, so nothing is sent from here. The rehearsal shows the steps of a real scan and adds up to three made up workstations to the inventory.</p>
     <div class="split">
-      <div class="card">
-        <div class="card-head"><div class="card-title">📡 Run Discovery Scan</div></div>
-        <p style="font-size:.74rem;color:var(--tx2);margin-bottom:14px;line-height:1.6">Configure and execute a network discovery scan. The scan will sweep the target subnet, identify live hosts, and populate the inventory.</p>
-        <label class="input-label">Subnet to scan</label>
-        <select class="select" id="scan-subnet" style="width:100%;margin-bottom:12px">
-          ${APP_STATE.subnets.map(s => `<option value="${escapeHtml(s.cidr)}">${escapeHtml(s.name)} — ${escapeHtml(s.cidr)}</option>`).join('')}
-          ${!APP_STATE.subnets.length ? '<option>No subnets configured</option>' : ''}
-        </select>
-        <label class="input-label">Credential</label>
-        <select class="select" id="scan-cred" style="width:100%;margin-bottom:12px">
-          ${APP_STATE.credentials.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.type)})</option>`).join('')}
-          ${!APP_STATE.credentials.length ? '<option>No credentials</option>' : ''}
-        </select>
-        <label class="input-label">Scan Name</label>
-        <input class="input" id="scan-name" value="Manual Scan ${new Date().toLocaleDateString()}" style="margin-bottom:14px">
-        <button class="btn primary" onclick="runDiscoveryScan()" style="width:100%;padding:12px;justify-content:center">▶ Start Scan</button>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><div class="card-title">📜 Scan Console</div></div>
-        <div class="discovery-term" id="scan-console"><span class="dim">Console ready. Configure and start a scan to see output.</span></div>
-        <div class="progress" id="scan-progress" style="display:none"><div class="progress-fill" id="scan-progress-fill" style="width:0%"></div></div>
-      </div>
+      ${part('Set it up', '', `<div class="form">
+        ${choice('Network', 'scan-subnet', subnets.length ? subnets.map(s => [s.cidr, s.name + ', ' + s.cidr]) : [['', 'Add a network first']])}
+        ${choice('Credential', 'scan-cred', credentials.length ? credentials.map(c => [c.id, c.name]) : [['', 'None']])}
+        ${field('Name of the scan', 'scan-name', `value="Scan of ${escapeHtml(new Date().toLocaleDateString())}"`)}
+        <button type="button" class="btn primary" onclick="runDiscoveryScan()">Start the rehearsal</button>
+      </div>`)}
+      ${part('What happens', '', `<div class="term" id="scan-console"><span class="dim">The steps appear here once it starts.</span></div>
+        <div class="progress" id="scan-progress" hidden><span id="scan-progress-fill"></span></div>`)}
     </div>
-
-    <div class="card">
-      <div class="card-head"><div class="card-title">📋 Scan History</div></div>
-      <table class="tbl">
-        <thead><tr><th>Name</th><th>Subnet</th><th>Started</th><th>Duration</th><th>Found</th><th>New</th><th>Status</th></tr></thead>
-        <tbody>
-          ${APP_STATE.scans.length ? [...APP_STATE.scans].sort((a,b) => (b.started_at||'').localeCompare(a.started_at||'')).map(s => `
-            <tr>
-              <td><strong>${escapeHtml(s.name)}</strong></td>
-              <td class="mono">${escapeHtml(s.subnet)}</td>
-              <td class="mono" style="font-size:.62rem">${timeAgo(s.started_at)}</td>
-              <td class="mono" style="font-size:.62rem">${s.completed_at ? Math.round((new Date(s.completed_at) - new Date(s.started_at))/1000)+'s' : '—'}</td>
-              <td class="num"><strong>${s.devices_found || 0}</strong></td>
-              <td class="num" style="color:var(--green)"><strong>+${s.devices_new || 0}</strong></td>
-              <td>${s.status === 'completed' ? '<span class="badge b-green">COMPLETED</span>' : '<span class="badge b-warn">'+escapeHtml(s.status)+'</span>'}</td>
-            </tr>
-          `).join('') : '<tr><td colspan="7"><div class="empty"><div class="empty-icon">📡</div>No scans yet</div></td></tr>'}
-        </tbody>
-      </table>
-    </div>
-  `;
+    <div class="below">
+      ${part('Scans so far', '', `<div class="sheet plain"><table class="tbl">
+        <thead><tr><th>Name</th><th>Network</th><th>Started</th><th class="num">Took</th><th class="num">Found</th><th class="num">New</th><th>State</th></tr></thead>
+        <tbody>${APP_STATE.scans.length ? newestFirst(APP_STATE.scans).map(s => `
+          <tr>
+            <td><b>${escapeHtml(s.name)}</b></td>
+            <td class="mono">${escapeHtml(s.subnet)}</td>
+            <td>${timeAgo(s.started_at)}</td>
+            <td class="num">${s.completed_at ? Math.round((new Date(s.completed_at) - new Date(s.started_at)) / 1000) + ' s' : ''}</td>
+            <td class="num">${s.devices_found || 0}</td>
+            <td class="num">${s.devices_new || 0}</td>
+            <td>${s.status === 'completed' ? 'Finished' : escapeHtml(s.status)}</td>
+          </tr>`).join('') : emptyRow(7, 'No scan yet')}</tbody>
+      </table></div>`)}
+    </div>`;
 };
 
-// ═══ REPORTS ═══
+// Reports
 VIEW_RENDERERS.reports = function() {
-  const el = document.getElementById('view-reports');
   const now = Date.now();
   const devices = APP_STATE.devices;
-
-  // Pre-built reports
-  const offline = devices.filter(d => d.status === 'down');
-  const warrantySoon = devices.filter(d => d.warranty_expiry && new Date(d.warranty_expiry).getTime() > now && new Date(d.warranty_expiry).getTime() < now + 90 * 86400000);
-  const warrantyExpired = devices.filter(d => d.warranty_expiry && new Date(d.warranty_expiry).getTime() < now);
-  const oldOS = devices.filter(d => (d.os || '').match(/Windows 10|Windows 7|Windows Server 201[2468]/));
-  const staleDevices = devices.filter(d => d.last_seen && (now - new Date(d.last_seen).getTime()) > 14 * 86400000);
-  const unassigned = devices.filter(d => d.type === 'desktop' && !d.assigned_to);
-  const noSerial = devices.filter(d => !d.serial);
-  const lowDisk = devices.filter(d => (d.disk_gb || 0) > 0 && d.disk_gb < 256 && d.type === 'desktop');
-
   const reports = [
-    { icon: '🔴', title: 'Offline Devices', desc: 'Devices not responding to discovery', data: offline, color: 'crit' },
-    { icon: '📅', title: 'Warranty Expiring (90d)', desc: 'Devices needing warranty renewal soon', data: warrantySoon, color: 'warn' },
-    { icon: '❌', title: 'Warranty Expired', desc: 'Out of manufacturer support', data: warrantyExpired, color: 'crit' },
-    { icon: '🖥', title: 'End-of-Life Operating Systems', desc: 'Windows 10/7 or older Server versions', data: oldOS, color: 'warn' },
-    { icon: '👻', title: 'Stale Devices (14+ days)', desc: 'Not seen in over two weeks', data: staleDevices, color: 'warn' },
-    { icon: '👤', title: 'Unassigned Workstations', desc: 'Desktops without an assigned user', data: unassigned, color: 'info' },
-    { icon: '🏷', title: 'Missing Serial Numbers', desc: 'Incomplete asset records', data: noSerial, color: 'info' },
-    { icon: '💾', title: 'Low Disk Capacity', desc: 'Workstations with less than 256GB', data: lowDisk, color: 'info' }
+    { title: 'Offline devices', desc: 'They have stopped answering', data: devices.filter(d => d.status === 'down'), tone: 'crit' },
+    { title: 'Not seen for two weeks', desc: 'Lost, stored away, or taken off the network without anyone being told', data: devices.filter(d => d.last_seen && now - new Date(d.last_seen).getTime() > 14 * DAY), tone: 'warn' },
+    { title: 'Systems at the end of support', desc: 'Windows 7 and 10, and Windows Server 2012 and 2016', data: devices.filter(d => ((d.os || '') + ' ' + (d.os_version || '')).match(/Windows 10|Windows 7|Windows Server 201[26]/)), tone: 'crit' },
+    { title: 'Warranty over', desc: 'A failed part is no longer replaced by the maker', data: devices.filter(d => endsWithin(d, 0, now)), tone: 'crit' },
+    { title: 'Warranty ends within 90 days', desc: 'Time to renew it or to plan a replacement', data: devices.filter(d => endsWithin(d, now, now + 90 * DAY)), tone: 'warn' },
+    { title: 'Workstations with no owner', desc: 'Nobody answers for them when something goes wrong', data: devices.filter(d => d.type === 'desktop' && !d.assigned_to), tone: 'warn' },
+    { title: 'No serial number', desc: 'The record cannot be matched to the device itself', data: devices.filter(d => !d.serial), tone: 'warn' },
+    { title: 'Small disks', desc: 'Workstations with less than 256 GB', data: devices.filter(d => d.type === 'desktop' && d.disk_gb > 0 && d.disk_gb < 256), tone: '' }
   ];
-
-  el.innerHTML = `
-    <div class="alert"><span>📊</span><span>Pre-built inventory reports. Click any report to view the full list of matching devices and export.</span></div>
-    <div class="split">
-      ${reports.map((r, i) => `
-        <div class="card" style="cursor:pointer" onclick="openReportModal(${i})">
-          <div class="card-head">
-            <div class="card-title">${r.icon} ${r.title}</div>
-            <div class="badge b-${r.color}">${r.data.length}</div>
-          </div>
-          <div style="font-size:.72rem;color:var(--tx3);line-height:1.6">${r.desc}</div>
-        </div>
-      `).join('')}
-    </div>
-  `;
-
+  document.getElementById('view-reports').innerHTML = `
+    <div class="sheet"><table class="tbl">
+      <thead><tr><th>Report</th><th>Why it matters</th><th class="num">Devices</th></tr></thead>
+      <tbody>${reports.map((r, i) => `
+        <tr onclick="openReportModal(${i})">
+          <td><button type="button" class="open">${r.title}</button></td>
+          <td>${r.desc}</td>
+          <td class="num"><b class="${r.data.length ? r.tone : ''}">${r.data.length}</b></td>
+        </tr>`).join('')}</tbody>
+    </table></div>`;
   window.REPORT_CACHE = reports;
 };
 
-function openReportModal(idx) {
-  const r = window.REPORT_CACHE[idx];
+function openReportModal(i) {
+  const r = window.REPORT_CACHE[i];
   if (!r) return;
   const rows = r.data.slice(0, 100);
   openModal(`
-    <h3>${r.icon} ${r.title}</h3>
-    <div style="font-size:.72rem;color:var(--tx2);margin-bottom:14px">${r.desc} · ${r.data.length} devices</div>
-    <div style="max-height:400px;overflow-y:auto;border:1px solid var(--border);border-radius:7px">
-      <table class="tbl">
-        <thead><tr><th>Name</th><th>Type</th><th>IP</th><th>Last Seen</th></tr></thead>
-        <tbody>
-          ${rows.length ? rows.map(d => `
-            <tr onclick="closeModal();showDeviceDetail('${d.id}')">
-              <td><strong>${escapeHtml(d.name)}</strong></td>
-              <td>${typeBadge(d.type)}</td>
-              <td class="mono">${escapeHtml(d.ip || '')}</td>
-              <td class="mono" style="font-size:.6rem">${timeAgo(d.last_seen)}</td>
-            </tr>
-          `).join('') : '<tr><td colspan="4"><div class="empty">No devices match this report</div></td></tr>'}
-        </tbody>
-      </table>
-    </div>
+    <h2>${r.title}</h2>
+    <p>${r.desc}. ${plural(r.data.length, 'device')}${r.data.length > 100 ? ', the first 100 shown' : ''}.</p>
+    <div class="sheet"><table class="tbl">
+      <thead><tr><th>Name</th><th>Kind</th><th>Address</th><th>Last seen</th></tr></thead>
+      <tbody>${rows.length ? rows.map(d => `
+        <tr onclick="closeModal();showDeviceDetail('${d.id}')">
+          <td><button type="button" class="open">${escapeHtml(d.name)}</button></td>
+          <td>${typeName(d.type)}</td>
+          <td class="mono">${escapeHtml(d.ip || '')}</td>
+          <td>${timeAgo(d.last_seen)}</td>
+        </tr>`).join('') : emptyRow(4, 'Nothing on this list')}</tbody>
+    </table></div>
     <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Close</button>
-      <button class="btn primary" onclick="exportReport(${idx})">↧ Export CSV</button>
-    </div>
-  `, 'lg');
+      <button type="button" class="btn" onclick="closeModal()">Close</button>
+      <button type="button" class="btn primary" onclick="exportReport(${i})">Save as CSV</button>
+    </div>`, 'lg');
 }
 
-function exportReport(idx) {
-  const r = window.REPORT_CACHE[idx];
+function exportReport(i) {
+  const r = window.REPORT_CACHE[i];
   if (!r) return;
-  const rows = r.data.map(d => ({
+  if (!r.data.length) { toast('Nothing on this list to save', 'crit'); return; }
+  downloadCSV(r.data.map(d => ({
     name: d.name, type: d.type, os: d.os, ip: d.ip, department: d.department,
     assigned_to: d.assigned_to, last_seen: d.last_seen, warranty_expiry: d.warranty_expiry
-  }));
-  downloadCSV(rows, 'netmap_' + r.title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.csv');
-  toast('Exported ' + rows.length + ' rows', 'green');
+  })), 'netmap_' + r.title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.csv');
+  toast('Saved ' + plural(r.data.length, 'row'));
 }
 
-// ═══ AUDIT LOG ═══
+// Audit log
+const ACTIONS = {
+  org_created: 'Inventory created', scan_completed: 'Scan finished', device_added: 'Device added', device_updated: 'Device changed',
+  device_deleted: 'Device deleted', subnet_added: 'Network added', credential_added: 'Credential added'
+};
 VIEW_RENDERERS.audit = async function() {
-  const el = document.getElementById('view-audit');
-  const log = await DB.getAuditLog(CURRENT_ORG.id);
-  const sorted = log.sort((a,b) => (b.timestamp||'').localeCompare(a.timestamp||''));
-  el.innerHTML = `
-    <div class="card">
-      <div class="card-head"><div class="card-title">📜 Audit Log</div><div class="card-sub">${sorted.length} entries</div></div>
-      ${sorted.length ? sorted.map(e => `
-        <div style="padding:11px 0;border-bottom:1px solid var(--border);display:grid;grid-template-columns:140px 1fr;gap:14px;font-size:.72rem">
-          <div class="mono" style="font-size:.6rem;color:var(--tx3)">${new Date(e.timestamp).toLocaleString()}</div>
-          <div><div style="font-weight:600">${escapeHtml(e.action)}</div><div style="color:var(--tx3);font-size:.66rem;margin-top:3px">${escapeHtml(e.detail)} · by <span class="mono">${escapeHtml(e.user)}</span></div></div>
-        </div>
-      `).join('') : '<div class="empty"><div class="empty-icon">📜</div>No log entries yet</div>'}
-    </div>
-  `;
+  const log = (await DB.getAuditLog(CURRENT_ORG.id)).sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+  document.getElementById('view-audit').innerHTML = `
+    <div class="sheet"><table class="tbl">
+      <thead><tr><th>When</th><th>What</th><th>Detail</th><th>By</th></tr></thead>
+      <tbody>${log.length ? log.map(e => `
+        <tr>
+          <td class="mono">${new Date(e.timestamp).toLocaleString()}</td>
+          <td><b>${escapeHtml(ACTIONS[e.action] || e.action)}</b></td>
+          <td>${escapeHtml(e.detail)}</td>
+          <td>${escapeHtml(e.user)}</td>
+        </tr>`).join('') : emptyRow(4, 'Nothing has changed yet')}</tbody>
+    </table></div>`;
 };
 
-
-// ═══ DEVICE DETAIL PANEL ═══
-async function showDeviceDetail(deviceId) {
-  const device = APP_STATE.devices.find(d => d.id === deviceId);
-  if (!device) return;
-  APP_STATE.selectedDevice = device;
-
-  const software = await DB.getSoftwareByDevice(deviceId);
-  const accts = await DB.getUserAcctsByDevice(deviceId);
-
-  const panel = document.getElementById('detail-panel');
+// One device
+async function showDeviceDetail(id) {
+  const d = APP_STATE.devices.find(x => x.id === id);
+  if (!d) return;
+  APP_STATE.selectedDevice = d;
+  const software = await DB.getSoftwareByDevice(id);
+  const accounts = await DB.getUserAcctsByDevice(id);
   const content = document.getElementById('detail-content');
 
   content.innerHTML = `
-    <h2>${statusBadge(device.status)} ${escapeHtml(device.name)}</h2>
-    <div class="sub">${escapeHtml(device.type)} · ${escapeHtml(device.os)} ${escapeHtml(device.os_version || '')}</div>
-
-    <div class="tabs">
-      <div class="tab on" data-tab="overview">Overview</div>
-      <div class="tab" data-tab="software">Software <span class="badge b-mute">${software.length}</span></div>
-      <div class="tab" data-tab="users">Users <span class="badge b-mute">${accts.length}</span></div>
-      <div class="tab" data-tab="network">Network</div>
+    <div class="head">
+      <div><h2>${escapeHtml(d.name)}</h2><p>${statusText(d.status)}, ${typeName(d.type).toLowerCase()}, ${escapeHtml(d.os || 'unknown system')} ${escapeHtml(d.os_version || '')}</p></div>
+      <button type="button" class="btn" onclick="closeDetail()">Close</button>
     </div>
-
+    <div class="tabs">
+      <button type="button" class="tab on" data-tab="overview">Record</button>
+      <button type="button" class="tab" data-tab="software">Software (${software.length})</button>
+      <button type="button" class="tab" data-tab="users">Accounts (${accounts.length})</button>
+      <button type="button" class="tab" data-tab="network">Network</button>
+    </div>
     <div class="tab-content on" id="tab-overview">
-      <h4>💻 Hardware</h4>
-      <dl class="kv">
-        <dt>Manufacturer</dt><dd>${escapeHtml(device.manufacturer || '—')}</dd>
-        <dt>Model</dt><dd>${escapeHtml(device.model || '—')}</dd>
-        <dt>Serial Number</dt><dd class="mono">${escapeHtml(device.serial || '—')}</dd>
-        <dt>Asset Tag</dt><dd class="mono">${escapeHtml(device.asset_tag || '—')}</dd>
-        <dt>CPU</dt><dd>${escapeHtml(device.cpu || '—')}</dd>
-        <dt>Cores</dt><dd>${device.cores || '—'}</dd>
-        <dt>Memory</dt><dd>${device.ram_gb ? device.ram_gb + ' GB' : '—'}</dd>
-        <dt>Storage</dt><dd>${device.disk_gb ? device.disk_gb + ' GB' : '—'}</dd>
-      </dl>
-
-      <h4>🏢 Assignment</h4>
-      <dl class="kv">
-        <dt>Department</dt><dd>${escapeHtml(device.department || '—')}</dd>
-        <dt>Location</dt><dd>${escapeHtml(device.location || '—')}</dd>
-        <dt>Assigned To</dt><dd>${escapeHtml(device.assigned_to || '—')}</dd>
-        <dt>Email</dt><dd class="mono">${escapeHtml(device.assigned_email || '—')}</dd>
-      </dl>
-
-      <h4>📅 Lifecycle</h4>
-      <dl class="kv">
-        <dt>Purchase Date</dt><dd>${escapeHtml(device.purchase_date || '—')}</dd>
-        <dt>Warranty Expiry</dt><dd>${escapeHtml(device.warranty_expiry || '—')}</dd>
-        <dt>Cost</dt><dd>${device.cost ? '$' + device.cost : '—'}</dd>
-        <dt>First Seen</dt><dd class="mono">${new Date(device.created_at).toLocaleDateString()}</dd>
-        <dt>Last Seen</dt><dd class="mono">${timeAgo(device.last_seen)}</dd>
-        <dt>Discovered By</dt><dd>${escapeHtml(device.discovered_by || 'Manual')}</dd>
-      </dl>
-
-      ${device.notes ? '<h4>📝 Notes</h4><p>' + escapeHtml(device.notes) + '</p>' : ''}
-
-      <div style="display:flex;gap:8px;margin-top:20px">
-        <button class="btn primary" onclick="openEditDeviceModal('${device.id}')" style="flex:1">✎ Edit</button>
-        <button class="btn crit" onclick="confirmDeleteDevice('${device.id}')" style="flex:1">🗑 Delete</button>
+      <h3>Hardware</h3>
+      ${facts([
+        ['Maker', orMissing(d.manufacturer)], ['Model', orMissing(d.model)], ['Serial number', orMissing(d.serial)], ['Asset tag', orMissing(d.asset_tag)],
+        ['Processor', orMissing(d.cpu)], ['Cores', orMissing(d.cores)], ['Memory', d.ram_gb ? d.ram_gb + ' GB' : missing], ['Storage', d.disk_gb ? d.disk_gb + ' GB' : missing]
+      ])}
+      <h3>Who has it</h3>
+      ${facts([['Department', orMissing(d.department)], ['Place', orMissing(d.location)], ['Assigned to', orMissing(d.assigned_to)], ['Email', orMissing(d.assigned_email)]])}
+      <h3>Its life</h3>
+      ${facts([
+        ['Bought', orMissing(d.purchase_date)], ['Warranty ends', orMissing(d.warranty_expiry)], ['Cost', d.cost ? '$' + escapeHtml(d.cost) : missing],
+        ['First recorded', new Date(d.created_at).toLocaleDateString()], ['Last seen', timeAgo(d.last_seen)], ['Recorded by', escapeHtml(d.discovered_by || 'Hand')]
+      ])}
+      ${d.notes ? '<h3>Notes</h3><p>' + escapeHtml(d.notes) + '</p>' : ''}
+      <div class="modal-actions">
+        <button type="button" class="btn danger" onclick="confirmDeleteDevice('${d.id}')">Delete</button>
+        <button type="button" class="btn primary" onclick="openEditDeviceModal('${d.id}')">Edit</button>
       </div>
     </div>
-
     <div class="tab-content" id="tab-software">
-      ${software.length ? software.map(s => `
-        <div class="sw-row">
-          <div><div class="sw-name">${escapeHtml(s.name)}</div><div class="sw-version">${escapeHtml(s.publisher || '')}</div></div>
-          <div class="sw-version">${escapeHtml(s.version)}</div>
-          <div style="font-size:.6rem;color:var(--tx3);font-family:var(--m)">${escapeHtml(s.install_date || '')}</div>
-        </div>
-      `).join('') : '<div class="empty"><div class="empty-icon">📦</div>No software recorded</div>'}
+      ${software.length ? '<ul class="rows">' + software.map(s => `
+        <li><p><b>${escapeHtml(s.name)}</b><span>${escapeHtml(s.publisher || '')}</span></p><p class="end">${escapeHtml(s.version)}<br><span>${escapeHtml(s.install_date || '')}</span></p></li>`).join('') + '</ul>' : '<p class="empty">No software recorded</p>'}
     </div>
-
     <div class="tab-content" id="tab-users">
-      ${accts.length ? accts.map(u => `
-        <div style="padding:12px 0;border-bottom:1px solid var(--border)">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-            <div>
-              <div style="font-family:var(--m);font-weight:700;font-size:.78rem">${escapeHtml(u.username)}</div>
-              <div style="font-size:.66rem;color:var(--tx3);margin-top:3px">${escapeHtml(u.full_name || '—')}</div>
-            </div>
-            <div style="text-align:right">
-              ${u.is_admin ? '<span class="badge b-warn">ADMIN</span>' : '<span class="badge b-mute">user</span>'}
-              <div style="font-size:.58rem;color:var(--tx3);margin-top:4px">${timeAgo(u.last_login)}</div>
-            </div>
-          </div>
-        </div>
-      `).join('') : '<div class="empty"><div class="empty-icon">👤</div>No user accounts recorded</div>'}
+      ${accounts.length ? '<ul class="rows">' + accounts.map(u => `
+        <li><p><b>${escapeHtml(u.username)}</b><span>${escapeHtml(u.full_name || '')}</span></p><p class="end">${u.is_admin ? '<span class="warn">Administrator</span>' : 'User'}<br><span>${timeAgo(u.last_login)}</span></p></li>`).join('') + '</ul>' : '<p class="empty">No account recorded</p>'}
     </div>
-
     <div class="tab-content" id="tab-network">
-      <h4>🌐 Network Interfaces</h4>
-      <dl class="kv">
-        <dt>Hostname</dt><dd class="mono">${escapeHtml(device.hostname || '—')}</dd>
-        <dt>IP Address</dt><dd class="mono">${escapeHtml(device.ip || '—')}</dd>
-        <dt>MAC Address</dt><dd class="mono">${escapeHtml(device.mac || '—')}</dd>
-        <dt>Subnet</dt><dd class="mono">${escapeHtml(device.subnet || '—')}</dd>
-      </dl>
-    </div>
-  `;
+      ${facts([['Hostname', orMissing(d.hostname)], ['IP address', orMissing(d.ip)], ['MAC address', orMissing(d.mac)], ['Network', orMissing(d.subnet)]])}
+    </div>`;
 
-  // Wire up tabs
   content.querySelectorAll('.tab').forEach(t => {
     t.addEventListener('click', () => {
-      content.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
-      content.querySelectorAll('.tab-content').forEach(x => x.classList.remove('on'));
+      content.querySelectorAll('.tab, .tab-content').forEach(x => x.classList.remove('on'));
       t.classList.add('on');
       content.querySelector('#tab-' + t.dataset.tab).classList.add('on');
     });
   });
-
-  panel.classList.add('open');
+  document.getElementById('detail-panel').classList.add('open');
 }
 
 function closeDetail() {
@@ -775,202 +441,124 @@ function closeDetail() {
   APP_STATE.selectedDevice = null;
 }
 
-// ═══ ADD/EDIT DEVICE ═══
+// Adding and changing a device
+const DEVICE_FIELDS = [
+  ['f-name', 'name', 'Name', 'ws-eng-123'], ['f-hostname', 'hostname', 'Hostname', 'ws-eng-123.corp.local'],
+  ['f-type', 'type'], ['f-status', 'status'],
+  ['f-os', 'os', 'Operating system', 'Windows 11 Pro'], ['f-osver', 'os_version', 'Version', '23H2'],
+  ['f-mfr', 'manufacturer', 'Maker', 'Dell'], ['f-model', 'model', 'Model', 'OptiPlex 7090'],
+  ['f-serial', 'serial', 'Serial number', ''], ['f-asset', 'asset_tag', 'Asset tag', ''],
+  ['f-ip', 'ip', 'IP address', '10.10.1.50'], ['f-mac', 'mac', 'MAC address', 'AA:BB:CC:DD:EE:FF'],
+  ['f-dept', 'department', 'Department', ''], ['f-loc', 'location', 'Place', ''],
+  ['f-assigned', 'assigned_to', 'Assigned to', ''], ['f-email', 'assigned_email', 'Email', '']
+];
+function deviceForm(d) {
+  return '<div class="modal-grid">' + DEVICE_FIELDS.map(([id, key, label, example]) => {
+    if (key === 'type') return choice('Kind', id, Object.entries(TYPES), d ? d.type : 'desktop');
+    if (key === 'status') return choice('State', id, Object.entries(STATES).map(([k, v]) => [k, v[0]]), d ? d.status : 'up');
+    return field(label, id, d ? `value="${escapeHtml(d[key] || '')}"` : `placeholder="${example}"`);
+  }).join('') + '</div>';
+}
+function readDeviceForm() {
+  return Object.fromEntries(DEVICE_FIELDS.map(([id, key]) => [key, document.getElementById(id).value.trim()]));
+}
+
 function openAddDeviceModal() {
   openModal(`
-    <h3>➕ Add Device</h3>
-    <div class="modal-grid">
-      <div><label class="input-label">Name</label><input class="input" id="f-name" placeholder="ws-eng-123"></div>
-      <div><label class="input-label">Hostname</label><input class="input" id="f-hostname" placeholder="ws-eng-123.corp.local"></div>
-      <div><label class="input-label">Type</label>
-        <select class="select" id="f-type" style="width:100%">
-          <option value="desktop">Desktop</option><option value="server">Server</option>
-          <option value="hypervisor">Hypervisor</option><option value="network">Network</option>
-          <option value="firewall">Firewall</option>
-        </select>
-      </div>
-      <div><label class="input-label">Status</label>
-        <select class="select" id="f-status" style="width:100%">
-          <option value="up">Online</option><option value="warn">Warning</option><option value="down">Offline</option>
-        </select>
-      </div>
-      <div><label class="input-label">OS</label><input class="input" id="f-os" placeholder="Windows 11 Pro"></div>
-      <div><label class="input-label">OS Version</label><input class="input" id="f-osver" placeholder="23H2"></div>
-      <div><label class="input-label">Manufacturer</label><input class="input" id="f-mfr" placeholder="Dell"></div>
-      <div><label class="input-label">Model</label><input class="input" id="f-model" placeholder="OptiPlex 7090"></div>
-      <div><label class="input-label">Serial</label><input class="input" id="f-serial"></div>
-      <div><label class="input-label">Asset Tag</label><input class="input" id="f-asset"></div>
-      <div><label class="input-label">IP Address</label><input class="input" id="f-ip" placeholder="10.10.1.50"></div>
-      <div><label class="input-label">MAC</label><input class="input" id="f-mac" placeholder="AA:BB:CC:DD:EE:FF"></div>
-      <div><label class="input-label">Department</label><input class="input" id="f-dept"></div>
-      <div><label class="input-label">Location</label><input class="input" id="f-loc"></div>
-      <div><label class="input-label">Assigned To</label><input class="input" id="f-assigned"></div>
-      <div><label class="input-label">Email</label><input class="input" id="f-email"></div>
-    </div>
+    <h2>Add a device</h2>
+    ${deviceForm()}
     <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn primary" onclick="saveNewDevice()">Add Device</button>
-    </div>
-  `, 'lg');
+      <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+      <button type="button" class="btn primary" onclick="saveNewDevice()">Add the device</button>
+    </div>`, 'lg');
 }
 
 async function saveNewDevice() {
-  const get = id => document.getElementById(id).value.trim();
-  if (!get('f-name')) { toast('Name required', 'crit'); return; }
-  const device = {
-    org_id: CURRENT_ORG.id,
-    name: get('f-name'),
-    hostname: get('f-hostname') || get('f-name'),
-    type: get('f-type'),
-    status: get('f-status'),
-    os: get('f-os'),
-    os_version: get('f-osver'),
-    manufacturer: get('f-mfr'),
-    model: get('f-model'),
-    serial: get('f-serial'),
-    asset_tag: get('f-asset'),
-    ip: get('f-ip'),
-    mac: get('f-mac'),
-    department: get('f-dept'),
-    location: get('f-loc'),
-    assigned_to: get('f-assigned'),
-    assigned_email: get('f-email'),
-    last_seen: new Date().toISOString(),
-    discovered_by: 'Manual'
-  };
-  await DB.addDevice(device);
-  await DB.log(CURRENT_ORG.id, 'device_added', 'Added device ' + device.name);
+  const d = readDeviceForm();
+  if (!d.name) { toast('A device needs a name', 'crit'); return; }
+  Object.assign(d, { org_id: CURRENT_ORG.id, hostname: d.hostname || d.name, last_seen: new Date().toISOString(), discovered_by: 'Hand' });
+  await DB.addDevice(d);
+  await DB.log(CURRENT_ORG.id, 'device_added', d.name);
   await loadCurrentOrgData();
   closeModal();
-  toast('Device added', 'green');
-  if (document.getElementById('view-devices').classList.contains('active')) renderDevicesTable();
+  toast('The device is in the inventory');
   showView('devices');
 }
 
-function openEditDeviceModal(deviceId) {
-  const d = APP_STATE.devices.find(x => x.id === deviceId);
+function openEditDeviceModal(id) {
+  const d = APP_STATE.devices.find(x => x.id === id);
   if (!d) return;
   openModal(`
-    <h3>✎ Edit Device: ${escapeHtml(d.name)}</h3>
-    <div class="modal-grid">
-      <div><label class="input-label">Name</label><input class="input" id="f-name" value="${escapeHtml(d.name||'')}"></div>
-      <div><label class="input-label">Hostname</label><input class="input" id="f-hostname" value="${escapeHtml(d.hostname||'')}"></div>
-      <div><label class="input-label">Type</label>
-        <select class="select" id="f-type" style="width:100%">
-          ${['desktop','server','hypervisor','network','firewall'].map(t => `<option value="${t}" ${t===d.type?'selected':''}>${t}</option>`).join('')}
-        </select>
-      </div>
-      <div><label class="input-label">Status</label>
-        <select class="select" id="f-status" style="width:100%">
-          ${['up','warn','down'].map(s => `<option value="${s}" ${s===d.status?'selected':''}>${s}</option>`).join('')}
-        </select>
-      </div>
-      <div><label class="input-label">OS</label><input class="input" id="f-os" value="${escapeHtml(d.os||'')}"></div>
-      <div><label class="input-label">OS Version</label><input class="input" id="f-osver" value="${escapeHtml(d.os_version||'')}"></div>
-      <div><label class="input-label">Manufacturer</label><input class="input" id="f-mfr" value="${escapeHtml(d.manufacturer||'')}"></div>
-      <div><label class="input-label">Model</label><input class="input" id="f-model" value="${escapeHtml(d.model||'')}"></div>
-      <div><label class="input-label">Serial</label><input class="input" id="f-serial" value="${escapeHtml(d.serial||'')}"></div>
-      <div><label class="input-label">Asset Tag</label><input class="input" id="f-asset" value="${escapeHtml(d.asset_tag||'')}"></div>
-      <div><label class="input-label">IP</label><input class="input" id="f-ip" value="${escapeHtml(d.ip||'')}"></div>
-      <div><label class="input-label">MAC</label><input class="input" id="f-mac" value="${escapeHtml(d.mac||'')}"></div>
-      <div><label class="input-label">Department</label><input class="input" id="f-dept" value="${escapeHtml(d.department||'')}"></div>
-      <div><label class="input-label">Location</label><input class="input" id="f-loc" value="${escapeHtml(d.location||'')}"></div>
-      <div><label class="input-label">Assigned To</label><input class="input" id="f-assigned" value="${escapeHtml(d.assigned_to||'')}"></div>
-      <div><label class="input-label">Email</label><input class="input" id="f-email" value="${escapeHtml(d.assigned_email||'')}"></div>
-    </div>
+    <h2>Change ${escapeHtml(d.name)}</h2>
+    ${deviceForm(d)}
     <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn primary" onclick="saveEditDevice('${d.id}')">Save Changes</button>
-    </div>
-  `, 'lg');
+      <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+      <button type="button" class="btn primary" onclick="saveEditDevice('${d.id}')">Save</button>
+    </div>`, 'lg');
 }
 
-async function saveEditDevice(deviceId) {
-  const d = await DB.getDevice(deviceId);
+async function saveEditDevice(id) {
+  const d = await DB.getDevice(id);
   if (!d) return;
-  const get = id => document.getElementById(id).value.trim();
-  d.name = get('f-name');
-  d.hostname = get('f-hostname');
-  d.type = get('f-type');
-  d.status = get('f-status');
-  d.os = get('f-os');
-  d.os_version = get('f-osver');
-  d.manufacturer = get('f-mfr');
-  d.model = get('f-model');
-  d.serial = get('f-serial');
-  d.asset_tag = get('f-asset');
-  d.ip = get('f-ip');
-  d.mac = get('f-mac');
-  d.department = get('f-dept');
-  d.location = get('f-loc');
-  d.assigned_to = get('f-assigned');
-  d.assigned_email = get('f-email');
+  Object.assign(d, readDeviceForm());
   await DB.addDevice(d);
-  await DB.log(CURRENT_ORG.id, 'device_updated', 'Updated ' + d.name);
+  await DB.log(CURRENT_ORG.id, 'device_updated', d.name);
   await loadCurrentOrgData();
   closeModal();
   closeDetail();
-  toast('Device updated', 'green');
+  toast('Saved');
   renderDevicesTable();
 }
 
-function confirmDeleteDevice(deviceId) {
-  const d = APP_STATE.devices.find(x => x.id === deviceId);
+function confirmDeleteDevice(id) {
+  const d = APP_STATE.devices.find(x => x.id === id);
   if (!d) return;
   openModal(`
-    <h3>Delete Device?</h3>
-    <p style="font-size:.78rem;color:var(--tx2);line-height:1.6;margin-bottom:14px">This will permanently delete <strong>${escapeHtml(d.name)}</strong> along with all associated software and user account records.</p>
+    <h2>Delete ${escapeHtml(d.name)}?</h2>
+    <p>Its software and its accounts are deleted with it, and this cannot be undone.</p>
     <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn crit" onclick="deleteDeviceConfirmed('${deviceId}')">Delete</button>
-    </div>
-  `);
+      <button type="button" class="btn" onclick="closeModal()">Keep it</button>
+      <button type="button" class="btn danger" onclick="deleteDeviceConfirmed('${id}')">Delete</button>
+    </div>`);
 }
 
-async function deleteDeviceConfirmed(deviceId) {
-  const d = APP_STATE.devices.find(x => x.id === deviceId);
-  await DB.deleteDevice(deviceId);
-  await DB.log(CURRENT_ORG.id, 'device_deleted', 'Deleted ' + (d ? d.name : deviceId));
+async function deleteDeviceConfirmed(id) {
+  const d = APP_STATE.devices.find(x => x.id === id);
+  await DB.deleteDevice(id);
+  await DB.log(CURRENT_ORG.id, 'device_deleted', d ? d.name : id);
   await loadCurrentOrgData();
   closeModal();
   closeDetail();
-  toast('Device deleted', 'green');
+  toast('The device is deleted');
   if (document.getElementById('view-devices').classList.contains('active')) renderDevicesTable();
   else if (document.getElementById('view-dashboard').classList.contains('active')) VIEW_RENDERERS.dashboard();
 }
 
-// ═══ SUBNETS/CREDENTIALS ADD ═══
+// Adding and deleting networks and credentials
 function openAddSubnetModal() {
   openModal(`
-    <h3>➕ Add Network</h3>
-    <label class="input-label">Name</label>
-    <input class="input" id="f-sn-name" placeholder="Corporate LAN" style="margin-bottom:12px">
-    <label class="input-label">CIDR</label>
-    <input class="input" id="f-sn-cidr" placeholder="10.10.1.0/24" style="margin-bottom:12px">
-    <label class="input-label">VLAN ID (optional)</label>
-    <input class="input" id="f-sn-vlan" placeholder="10" style="margin-bottom:12px">
-    <label class="input-label">Description</label>
-    <input class="input" id="f-sn-desc" style="margin-bottom:12px">
-    <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn primary" onclick="saveNewSubnet()">Add</button>
+    <h2>Add a network</h2>
+    <div class="modal-grid one">
+      ${field('Name', 'f-sn-name', 'placeholder="Office LAN"')}
+      ${field('Range', 'f-sn-cidr', 'placeholder="10.10.1.0/24"')}
+      ${field('VLAN, if it has one', 'f-sn-vlan', 'placeholder="10" inputmode="numeric"')}
+      ${field('Description', 'f-sn-desc')}
     </div>
-  `);
+    <div class="modal-actions">
+      <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+      <button type="button" class="btn primary" onclick="saveNewSubnet()">Add the network</button>
+    </div>`);
 }
 
 async function saveNewSubnet() {
-  const name = document.getElementById('f-sn-name').value.trim();
-  const cidr = document.getElementById('f-sn-cidr').value.trim();
-  if (!name || !cidr) { toast('Name and CIDR required', 'crit'); return; }
-  await DB.addSubnet({
-    org_id: CURRENT_ORG.id, name, cidr,
-    vlan: parseInt(document.getElementById('f-sn-vlan').value) || null,
-    description: document.getElementById('f-sn-desc').value.trim()
-  });
-  await DB.log(CURRENT_ORG.id, 'subnet_added', 'Added subnet ' + name);
+  const get = id => document.getElementById(id).value.trim();
+  const name = get('f-sn-name'), cidr = get('f-sn-cidr');
+  if (!name || !cidr) { toast('A network needs a name and a range', 'crit'); return; }
+  await DB.addSubnet({ org_id: CURRENT_ORG.id, name, cidr, vlan: parseInt(get('f-sn-vlan')) || null, description: get('f-sn-desc') });
+  await DB.log(CURRENT_ORG.id, 'subnet_added', name);
   await loadCurrentOrgData();
   closeModal();
-  toast('Network added', 'green');
+  toast('The network is added');
   VIEW_RENDERERS.subnets();
 }
 
@@ -978,50 +566,38 @@ async function deleteSubnet(id) {
   if (!confirm('Delete this network?')) return;
   await DB.deleteSubnet(id);
   await loadCurrentOrgData();
-  toast('Network deleted', 'green');
+  toast('The network is deleted');
   VIEW_RENDERERS.subnets();
 }
 
 function openAddCredentialModal() {
   openModal(`
-    <h3>➕ Add Credential</h3>
-    <label class="input-label">Name</label>
-    <input class="input" id="f-cr-name" placeholder="Production SSH" style="margin-bottom:12px">
-    <label class="input-label">Type</label>
-    <select class="select" id="f-cr-type" style="width:100%;margin-bottom:12px">
-      <option value="ssh">SSH</option><option value="wmi">WMI (Windows)</option>
-      <option value="snmp">SNMP</option><option value="api">API Token</option>
-    </select>
-    <label class="input-label">Username</label>
-    <input class="input" id="f-cr-user" style="margin-bottom:12px">
-    <label class="input-label">Password / Secret</label>
-    <input class="input" type="password" id="f-cr-pass" style="margin-bottom:12px">
-    <label class="input-label">Description</label>
-    <input class="input" id="f-cr-desc" style="margin-bottom:12px">
-    <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn primary" onclick="saveNewCredential()">Add</button>
+    <h2>Add a credential</h2>
+    <p>The secret is only scrambled in this browser, not encrypted. Do not enter one that is in use.</p>
+    <div class="modal-grid one">
+      ${field('Name', 'f-cr-name', 'placeholder="SSH for the servers"')}
+      ${choice('Kind', 'f-cr-type', Object.entries(CREDENTIAL_TYPES), 'ssh')}
+      ${field('Username', 'f-cr-user', 'autocomplete="off"')}
+      ${field('Secret', 'f-cr-pass', 'type="password" autocomplete="new-password"')}
+      ${field('Description', 'f-cr-desc')}
     </div>
-  `);
+    <div class="modal-actions">
+      <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+      <button type="button" class="btn primary" onclick="saveNewCredential()">Add the credential</button>
+    </div>`);
 }
 
 async function saveNewCredential() {
-  const name = document.getElementById('f-cr-name').value.trim();
-  const username = document.getElementById('f-cr-user').value.trim();
-  if (!name || !username) { toast('Name and username required', 'crit'); return; }
-  // Obfuscate password (base64, not real encryption)
-  const rawPass = document.getElementById('f-cr-pass').value;
-  const encrypted = btoa(rawPass).split('').reverse().join('');
-  await DB.addCredential({
-    org_id: CURRENT_ORG.id, name,
-    type: document.getElementById('f-cr-type').value,
-    username, encrypted,
-    description: document.getElementById('f-cr-desc').value.trim()
-  });
-  await DB.log(CURRENT_ORG.id, 'credential_added', 'Added credential ' + name);
+  const get = id => document.getElementById(id).value.trim();
+  const name = get('f-cr-name'), username = get('f-cr-user');
+  if (!name || !username) { toast('A credential needs a name and a username', 'crit'); return; }
+  // base64 turned around: it hides the secret from a glance and is no encryption
+  const encrypted = btoa(document.getElementById('f-cr-pass').value).split('').reverse().join('');
+  await DB.addCredential({ org_id: CURRENT_ORG.id, name, type: get('f-cr-type'), username, encrypted, description: get('f-cr-desc') });
+  await DB.log(CURRENT_ORG.id, 'credential_added', name);
   await loadCurrentOrgData();
   closeModal();
-  toast('Credential added', 'green');
+  toast('The credential is added');
   VIEW_RENDERERS.credentials();
 }
 
@@ -1029,186 +605,114 @@ async function deleteCredential(id) {
   if (!confirm('Delete this credential?')) return;
   await DB.deleteCredential(id);
   await loadCurrentOrgData();
-  toast('Credential deleted', 'green');
+  toast('The credential is deleted');
   VIEW_RENDERERS.credentials();
 }
 
-// ═══ DISCOVERY SCAN ═══
+// The rehearsal of a scan: it waits, writes the steps of a real one, and makes up a few workstations
 async function runDiscoveryScan() {
   const subnet = document.getElementById('scan-subnet').value;
-  const name = document.getElementById('scan-name').value || 'Manual Scan';
-  if (!subnet || subnet === 'No subnets configured') { toast('Add a subnet first', 'crit'); return; }
+  const name = document.getElementById('scan-name').value || 'Scan';
+  if (!subnet) { toast('Add a network first', 'crit'); return; }
 
-  const cons = document.getElementById('scan-console');
-  const progressBar = document.getElementById('scan-progress');
-  const progressFill = document.getElementById('scan-progress-fill');
-  cons.innerHTML = '';
-  progressBar.style.display = 'block';
-  progressFill.style.width = '0%';
-
-  function log(msg, cls) {
+  const out = document.getElementById('scan-console');
+  const bar = document.getElementById('scan-progress-fill');
+  document.getElementById('scan-progress').hidden = false;
+  out.innerHTML = '';
+  const write = (words, tone) => {
     const line = document.createElement('span');
-    line.className = cls || '';
-    line.textContent = msg + '\n';
-    cons.appendChild(line);
-    cons.scrollTop = cons.scrollHeight;
+    line.className = tone || '';
+    line.textContent = words + '\n';
+    out.appendChild(line);
+    out.scrollTop = out.scrollHeight;
+  };
+  const at = share => { bar.style.width = share + '%'; };
+  const found = Math.floor(Math.random() * 8) + 3;
+  const started = new Date();
+  at(0);
+
+  write('Rehearsal of a scan of ' + subnet);
+  write('Nothing is sent to the network\n', 'dim');
+  const steps = [
+    [600, 10, 'Range worked out', '254 addresses to try'],
+    [900, 25, 'Ping sweep', found + ' hosts would answer'],
+    [700, 40, 'Address table read', 'a MAC address for each host'],
+    [900, 55, 'Ports tried: 22, 135, 445, 3389', 'which service each host offers'],
+    [900, 70, 'Signed in to each host', 'over SSH, WMI or SNMP'],
+    [900, 85, 'Records collected', 'hostname, system, hardware, software and accounts']
+  ];
+  for (const [wait, share, step, note] of steps) {
+    await sleep(wait);
+    write(step);
+    write('  ' + note, 'dim');
+    at(share);
   }
 
-  const startTime = new Date().toISOString();
-  log('[' + new Date().toLocaleTimeString() + '] Starting scan: ' + name, 'info');
-  log('[' + new Date().toLocaleTimeString() + '] Target: ' + subnet, 'info');
-  await sleep(400);
-
-  log('[' + new Date().toLocaleTimeString() + '] Resolving subnet range...', 'dim');
-  await sleep(300);
-  log('  → 254 possible hosts', 'dim');
-  progressFill.style.width = '10%';
-  await sleep(300);
-
-  log('[' + new Date().toLocaleTimeString() + '] ICMP sweep in progress...', 'info');
-  await sleep(600);
-  const found = Math.floor(Math.random() * 8) + 3;
-  log('  → ' + found + ' hosts responding', 'ok');
-  progressFill.style.width = '25%';
-  await sleep(300);
-
-  log('[' + new Date().toLocaleTimeString() + '] ARP cache lookup...', 'info');
-  await sleep(400);
-  log('  → MAC addresses resolved', 'ok');
-  progressFill.style.width = '40%';
-  await sleep(300);
-
-  log('[' + new Date().toLocaleTimeString() + '] Port probe (22, 135, 445, 3389)...', 'info');
-  progressFill.style.width = '55%';
-  await sleep(800);
-  log('  → Open ports identified', 'ok');
-
-  log('[' + new Date().toLocaleTimeString() + '] Authenticating with credentials...', 'info');
-  await sleep(400);
-  log('  → SSH / WMI / SNMP probes', 'dim');
-  progressFill.style.width = '70%';
-  await sleep(600);
-
-  log('[' + new Date().toLocaleTimeString() + '] Collecting system information...', 'info');
-  await sleep(500);
-  log('  → Hostname, OS, hardware, software, users', 'dim');
-  progressFill.style.width = '85%';
-  await sleep(400);
-
-  // Actually add some devices
-  let newCount = 0;
-  const deptOptions = ['Engineering', 'Sales', 'Marketing'];
-  for (let i = 0; i < Math.min(found, 3); i++) {
-    const ipParts = subnet.split('/')[0].split('.');
-    const ip = ipParts.slice(0,3).join('.') + '.' + (Math.floor(Math.random() * 200) + 50);
-    const dept = deptOptions[Math.floor(Math.random() * 3)];
-    const id = Math.floor(Math.random() * 900) + 100;
-    const device = {
-      org_id: CURRENT_ORG.id,
-      name: 'ws-' + dept.toLowerCase().slice(0,3) + '-' + id,
-      hostname: 'ws-' + dept.toLowerCase().slice(0,3) + '-' + id + '.corp.local',
-      type: 'desktop',
-      status: 'up',
-      os: 'Windows 11 Pro',
-      os_version: '23H2',
-      manufacturer: 'Dell',
-      model: 'OptiPlex 7090',
-      serial: 'DL' + Math.random().toString(36).slice(2,9).toUpperCase(),
-      asset_tag: 'AST-' + (20000 + Math.floor(Math.random() * 1000)),
-      ip,
-      mac: Array.from({length: 6}, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase()).join(':'),
-      subnet,
-      cpu: 'Intel Core i7-13700',
-      cores: 16,
-      ram_gb: 32,
-      disk_gb: 512,
-      department: dept,
-      location: 'HQ Floor 2',
-      last_seen: new Date().toISOString(),
-      discovered_by: 'Network Scan'
-    };
-    await DB.addDevice(device);
-    newCount++;
-    log('  ✓ New device: ' + device.name + ' (' + ip + ')', 'ok');
+  const departments = ['Engineering', 'Sales', 'Marketing'];
+  const pick = n => Math.floor(Math.random() * n);
+  const added = Math.min(found, 3);
+  write('');
+  for (let i = 0; i < added; i++) {
+    const dept = departments[pick(3)];
+    const id = 'ws-' + dept.toLowerCase().slice(0, 3) + '-' + (pick(900) + 100);
+    const ip = subnet.split('/')[0].split('.').slice(0, 3).join('.') + '.' + (pick(200) + 50);
+    await DB.addDevice({
+      org_id: CURRENT_ORG.id, name: id, hostname: id + '.corp.local', type: 'desktop', status: 'up',
+      os: 'Windows 11 Pro', os_version: '23H2', manufacturer: 'Dell', model: 'OptiPlex 7090',
+      serial: 'DL' + Math.random().toString(36).slice(2, 9).toUpperCase(), asset_tag: 'AST-' + (20000 + pick(1000)), ip,
+      mac: Array.from({ length: 6 }, () => pick(256).toString(16).padStart(2, '0').toUpperCase()).join(':'),
+      subnet, cpu: 'Intel Core i7-13700', cores: 16, ram_gb: 32, disk_gb: 512, department: dept, location: 'HQ Floor 2',
+      last_seen: new Date().toISOString(), discovered_by: 'Rehearsed scan'
+    });
+    write('Added ' + id + ' at ' + ip, 'ok');
     await sleep(150);
   }
+  at(100);
 
-  progressFill.style.width = '100%';
-  await sleep(300);
-
-  const endTime = new Date().toISOString();
-  const duration = Math.round((new Date(endTime) - new Date(startTime)) / 1000);
-
+  const ended = new Date();
   await DB.addScan({
-    org_id: CURRENT_ORG.id,
-    name, subnet,
-    started_at: startTime,
-    completed_at: endTime,
-    status: 'completed',
-    devices_found: found,
-    devices_new: newCount,
-    devices_updated: found - newCount
+    org_id: CURRENT_ORG.id, name, subnet, started_at: started.toISOString(), completed_at: ended.toISOString(),
+    status: 'completed', devices_found: found, devices_new: added, devices_updated: found - added
   });
-  await DB.log(CURRENT_ORG.id, 'scan_completed', 'Scan ' + name + ' found ' + found + ' devices (' + newCount + ' new)');
-
-  log('\n[' + new Date().toLocaleTimeString() + '] Scan complete in ' + duration + 's', 'ok');
-  log('  Devices found: ' + found, 'ok');
-  log('  New: ' + newCount + ' · Updated: ' + (found - newCount), 'ok');
-
+  await DB.log(CURRENT_ORG.id, 'scan_completed', `${name}: ${found} hosts, ${added} new`);
+  write(`\nDone in ${Math.round((ended - started) / 1000)} seconds: ${found} hosts, ${added} new, ${found - added} already recorded`, 'ok');
   await loadCurrentOrgData();
-  toast('Scan complete: ' + found + ' devices (' + newCount + ' new)', 'green');
-  setTimeout(() => VIEW_RENDERERS.discovery(), 1500);
+  toast(`Finished: ${added} made up devices added`);
+  setTimeout(() => { if (document.getElementById('view-discovery').classList.contains('active')) VIEW_RENDERERS.discovery(); }, 4000);
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-// ═══ EXPORTS ═══
+// Saving to files
 function exportDevicesCSV() {
-  if (!APP_STATE.devices.length) { toast('No devices to export', 'crit'); return; }
-  const rows = APP_STATE.devices.map(d => ({
-    name: d.name, hostname: d.hostname, type: d.type, status: d.status,
-    os: d.os, os_version: d.os_version, manufacturer: d.manufacturer, model: d.model,
-    serial: d.serial, asset_tag: d.asset_tag, ip: d.ip, mac: d.mac, subnet: d.subnet,
-    cpu: d.cpu, cores: d.cores, ram_gb: d.ram_gb, disk_gb: d.disk_gb,
-    department: d.department, location: d.location, assigned_to: d.assigned_to, assigned_email: d.assigned_email,
-    purchase_date: d.purchase_date, warranty_expiry: d.warranty_expiry, cost: d.cost,
-    last_seen: d.last_seen, discovered_by: d.discovered_by
-  }));
-  downloadCSV(rows, 'netmap_devices_' + new Date().toISOString().slice(0,10) + '.csv');
-  toast('Exported ' + rows.length + ' devices', 'green');
+  if (!APP_STATE.devices.length) { toast('There are no devices to save', 'crit'); return; }
+  const columns = ['name', 'hostname', 'type', 'status', 'os', 'os_version', 'manufacturer', 'model', 'serial', 'asset_tag', 'ip', 'mac', 'subnet',
+    'cpu', 'cores', 'ram_gb', 'disk_gb', 'department', 'location', 'assigned_to', 'assigned_email', 'purchase_date', 'warranty_expiry', 'cost', 'last_seen', 'discovered_by'];
+  downloadCSV(APP_STATE.devices.map(d => Object.fromEntries(columns.map(k => [k, d[k]]))), 'netmap_devices_' + new Date().toISOString().slice(0, 10) + '.csv');
+  toast('Saved ' + plural(APP_STATE.devices.length, 'device'));
 }
 
 function exportSoftwareCSV() {
-  if (!APP_STATE.software.length) { toast('No software to export', 'crit'); return; }
-  const deviceLookup = {};
-  APP_STATE.devices.forEach(d => deviceLookup[d.id] = d.name);
-  const rows = APP_STATE.software.map(s => ({
-    device: deviceLookup[s.device_id] || s.device_id,
-    name: s.name, version: s.version, publisher: s.publisher, install_date: s.install_date
-  }));
-  downloadCSV(rows, 'netmap_software_' + new Date().toISOString().slice(0,10) + '.csv');
-  toast('Exported ' + rows.length + ' rows', 'green');
+  if (!APP_STATE.software.length) { toast('There is no software to save', 'crit'); return; }
+  const names = Object.fromEntries(APP_STATE.devices.map(d => [d.id, d.name]));
+  downloadCSV(APP_STATE.software.map(s => ({
+    device: names[s.device_id] || s.device_id, name: s.name, version: s.version, publisher: s.publisher, install_date: s.install_date
+  })), 'netmap_software_' + new Date().toISOString().slice(0, 10) + '.csv');
+  toast('Saved ' + plural(APP_STATE.software.length, 'row'));
 }
 
 function showSoftwareDetail(name) {
-  // Find all devices with this software
   const installs = APP_STATE.software.filter(s => s.name === name);
-  const deviceIds = new Set(installs.map(s => s.device_id));
-  const devices = APP_STATE.devices.filter(d => deviceIds.has(d.id));
+  const byId = Object.fromEntries(APP_STATE.devices.map(d => [d.id, d]));
   openModal(`
-    <h3>📦 ${escapeHtml(name)}</h3>
-    <div style="font-size:.72rem;color:var(--tx2);margin-bottom:14px">${installs.length} installations across ${devices.length} devices</div>
-    <div style="max-height:400px;overflow-y:auto;border:1px solid var(--border);border-radius:7px">
-      <table class="tbl">
-        <thead><tr><th>Device</th><th>Version</th><th>OS</th><th>Install Date</th></tr></thead>
-        <tbody>
-          ${installs.map(s => {
-            const d = devices.find(dv => dv.id === s.device_id);
-            return `<tr onclick="closeModal();showDeviceDetail('${s.device_id}')"><td><strong>${escapeHtml(d ? d.name : '—')}</strong></td><td class="mono">${escapeHtml(s.version)}</td><td>${escapeHtml(d ? d.os : '')}</td><td class="mono" style="font-size:.6rem">${escapeHtml(s.install_date || '—')}</td></tr>`;
-          }).join('')}
-        </tbody>
-      </table>
-    </div>
-    <div class="modal-actions"><button class="btn" onclick="closeModal()">Close</button></div>
-  `, 'lg');
+    <h2>${escapeHtml(name)}</h2>
+    <p>Installed on ${plural(new Set(installs.map(s => s.device_id)).size, 'device')}.</p>
+    <div class="sheet"><table class="tbl">
+      <thead><tr><th>Device</th><th>Version</th><th>System</th><th>Installed</th></tr></thead>
+      <tbody>${installs.map(s => {
+        const d = byId[s.device_id];
+        return `<tr onclick="closeModal();showDeviceDetail('${s.device_id}')"><td><button type="button" class="open">${escapeHtml(d ? d.name : 'Unknown')}</button></td><td>${escapeHtml(s.version)}</td><td>${escapeHtml(d ? d.os : '')}</td><td>${escapeHtml(s.install_date || '')}</td></tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    <div class="modal-actions"><button type="button" class="btn" onclick="closeModal()">Close</button></div>`, 'lg');
 }

@@ -1,6 +1,4 @@
-// ═══════════════════════════════════════
-// NetMap App Core
-// ═══════════════════════════════════════
+// NetMap: accounts, the open inventory, and moving between its views.
 
 let CURRENT_USER = null;
 let CURRENT_ORG = null;
@@ -17,7 +15,7 @@ let APP_STATE = {
   sort: { field: 'name', asc: true }
 };
 
-// ═══ CRYPTO HELPERS ═══
+// Crypto helpers
 async function hashPassword(password, salt) {
   const encoder = new TextEncoder();
   const data = encoder.encode(password + ':netmap:' + salt);
@@ -31,7 +29,7 @@ function genSalt() {
   return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-// ═══ AUTH ═══
+// Auth
 function showAuthError(msg) {
   const el = document.getElementById('auth-error');
   el.textContent = msg;
@@ -45,7 +43,8 @@ function setupAuthTabs() {
       AUTH_MODE = this.dataset.authTab;
       document.querySelectorAll('[data-auth-tab]').forEach(x => x.classList.remove('on'));
       this.classList.add('on');
-      document.getElementById('auth-btn').textContent = AUTH_MODE === 'signin' ? 'Sign In' : 'Create Account';
+      document.getElementById('auth-btn').textContent = AUTH_MODE === 'signin' ? 'Sign in' : 'Create the account';
+      document.getElementById('auth-password').autocomplete = AUTH_MODE === 'signin' ? 'current-password' : 'new-password';
     });
   });
 }
@@ -55,50 +54,47 @@ async function handleAuth(ev) {
   const username = document.getElementById('auth-username').value.trim();
   const password = document.getElementById('auth-password').value;
   if (!username || password.length < 4) {
-    showAuthError('Username required, password minimum 4 characters');
+    showAuthError('Enter a username, and a password of four characters or more');
     return false;
   }
   if (username === 'demo') {
-    showAuthError('Use the Demo button below to explore the demo account');
+    showAuthError('The demo account opens with the button above, without a password');
     return false;
   }
   if (AUTH_MODE === 'register') {
     const existing = await DB.getUser(username);
-    if (existing) { showAuthError('Username already exists'); return false; }
+    if (existing) { showAuthError('This browser already has an account with that name'); return false; }
     const salt = genSalt();
     const hash = await hashPassword(password, salt);
     await DB.createUser(username, hash, salt);
     const org = await DB.createOrg('My Organization', username);
-    toast('Account created', 'green');
+    toast('The account is ready');
     setTimeout(() => completeLogin(username, false), 400);
   } else {
     const user = await DB.getUser(username);
-    if (!user) { showAuthError('Account not found'); return false; }
+    if (!user) { showAuthError('This browser has no account with that name'); return false; }
     const hash = await hashPassword(password, user.salt);
-    if (hash !== user.hash) { showAuthError('Invalid password'); return false; }
+    if (hash !== user.hash) { showAuthError('The password is not right'); return false; }
     completeLogin(username, false);
   }
   return false;
 }
 
 async function loginDemo() {
-  // Ensure demo user exists
   let demoUser = await DB.getUser('demo');
   if (!demoUser) {
     await DB.createUser('demo', 'demo', 'demo');
   }
-  // Delete all existing demo orgs (fresh demo every login)
+  // the demo starts afresh each time
   const existingOrgs = await DB.getOrgsByOwner('demo');
   for (const org of existingOrgs) {
     await DB.deleteOrg(org.id);
   }
-  // Create fresh demo org
   CURRENT_USER = { username: 'demo', isDemo: true };
   sessionStorage.setItem('netmap_session', JSON.stringify(CURRENT_USER));
   const org = await DB.createOrg('Acme Corp (Demo)', 'demo');
-  toast('Seeding demo inventory...', 'green');
   await seedDemoInventory(org.id);
-  completeLogin('demo', true, org);
+  await completeLogin('demo', true, org);
 }
 
 async function completeLogin(username, isDemo, org) {
@@ -124,7 +120,7 @@ function logout() {
   CURRENT_ORG = null;
   sessionStorage.removeItem('netmap_session');
   document.getElementById('app').classList.remove('active');
-  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('auth-screen').style.display = '';
   document.getElementById('auth-username').value = '';
   document.getElementById('auth-password').value = '';
 }
@@ -164,20 +160,14 @@ async function loadCurrentOrgData() {
 }
 
 function setupUI() {
-  const u = CURRENT_USER.username;
-  document.getElementById('user-name').textContent = u === 'demo' ? 'Demo User' : u;
-  document.getElementById('user-role').textContent = CURRENT_USER.isDemo ? 'Demo · Read/Write' : 'Administrator';
-  const avatar = document.getElementById('user-avatar');
-  avatar.textContent = u[0].toUpperCase();
-  avatar.className = 'user-avatar' + (CURRENT_USER.isDemo ? ' demo' : '');
-  document.getElementById('demo-badge').style.display = CURRENT_USER.isDemo ? 'inline-flex' : 'none';
+  document.getElementById('user-name').textContent = CURRENT_USER.username;
   document.getElementById('demo-note').style.display = CURRENT_USER.isDemo ? 'block' : 'none';
 }
 
 function updateOrgSelector() {
   if (!CURRENT_ORG) return;
   document.getElementById('org-name').textContent = CURRENT_ORG.name;
-  document.getElementById('org-meta').textContent = APP_STATE.devices.length + ' devices';
+  document.getElementById('org-meta').textContent = plural(APP_STATE.devices.length, 'device');
 }
 
 function updateSidebarCounts() {
@@ -191,7 +181,7 @@ function updateSidebarCounts() {
   document.getElementById('nav-scans-ct').textContent = APP_STATE.scans.length;
 }
 
-// ═══ NAVIGATION ═══
+// Navigation
 function showView(view) {
   document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -201,21 +191,20 @@ function showView(view) {
   if (viewEl) viewEl.classList.add('active');
 
   const titles = {
-    dashboard: ['Dashboard', 'Asset inventory overview'],
-    devices: ['Devices', 'All tracked devices and hosts'],
-    software: ['Software Inventory', 'Applications installed across the fleet'],
-    users: ['User Accounts', 'Local and domain accounts discovered on devices'],
-    subnets: ['Networks', 'Subnets and VLAN inventory'],
-    credentials: ['Credentials Vault', 'Authentication used by discovery scans'],
-    discovery: ['Network Discovery', 'Scan configuration and history'],
-    reports: ['Reports', 'Pre-built inventory reports'],
-    audit: ['Audit Log', 'All actions performed in this organization']
+    dashboard: ['Overview', 'What the inventory holds and what needs attention'],
+    devices: ['Devices', 'Press a device to see all that is recorded about it'],
+    software: ['Software', 'What is installed, and on how many devices'],
+    users: ['Accounts', 'Local and domain accounts found on the devices'],
+    subnets: ['Networks', 'Subnets, their VLANs and the devices in each'],
+    credentials: ['Credentials', 'The accounts a discovery scan would sign in with'],
+    discovery: ['Discovery', 'A rehearsal of a network scan'],
+    reports: ['Reports', 'Ready lists of what usually gets missed'],
+    audit: ['Audit log', 'Every change made to this inventory, and who made it']
   };
   const t = titles[view] || ['', ''];
   document.getElementById('topbar-title').textContent = t[0];
   document.getElementById('topbar-sub').textContent = t[1];
 
-  // Render the view
   const renderer = VIEW_RENDERERS[view];
   if (renderer) renderer();
 }
@@ -226,7 +215,7 @@ function setupNavigation() {
   });
 }
 
-// ═══ MODAL + TOAST ═══
+// Modal + toast
 function openModal(html, size) {
   const modal = document.getElementById('modal');
   const modalEl = document.getElementById('modal-content');
@@ -240,65 +229,37 @@ function toast(msg, type) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.className = 'toast show' + (type ? ' ' + type : '');
-  setTimeout(() => t.classList.remove('show'), 3000);
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 3000);
 }
 
-// ═══ UTILITIES ═══
+// Utilities
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function formatBytes(b) {
-  if (!b) return '0 B';
-  if (b < 1024) return b + ' B';
-  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
-  if (b < 1073741824) return (b/1048576).toFixed(1) + ' MB';
-  return (b/1073741824).toFixed(2) + ' GB';
-}
-function formatDate(d) {
-  if (!d) return '—';
-  const dt = new Date(d);
-  return dt.toLocaleString();
-}
+function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 function timeAgo(d) {
   if (!d) return 'never';
-  const diff = Date.now() - new Date(d).getTime();
-  const mins = Math.floor(diff / 60000);
+  const mins = Math.floor((Date.now() - new Date(d).getTime()) / 60000);
   if (mins < 1) return 'just now';
-  if (mins < 60) return mins + ' min ago';
+  if (mins < 60) return plural(mins, 'minute') + ' ago';
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return hours + ' hr ago';
+  if (hours < 24) return plural(hours, 'hour') + ' ago';
   const days = Math.floor(hours / 24);
-  if (days < 30) return days + ' days ago';
-  return Math.floor(days / 30) + ' mo ago';
+  if (days < 60) return plural(days, 'day') + ' ago';
+  return plural(Math.floor(days / 30), 'month') + ' ago';
 }
 
-function statusBadge(s) {
-  if (s === 'up') return '<span class="badge b-green"><span class="status-dot up"></span>Online</span>';
-  if (s === 'down') return '<span class="badge b-crit"><span class="status-dot down"></span>Offline</span>';
-  if (s === 'warn') return '<span class="badge b-warn"><span class="status-dot warn"></span>Warning</span>';
-  return '<span class="badge b-mute">Unknown</span>';
+const STATES = { up: ['Online', 'good'], warn: ['Not seen lately', 'warn'], down: ['Offline', 'crit'] };
+function statusText(s) {
+  const [word, tone] = STATES[s] || ['Unknown', 'dim'];
+  return `<span class="state ${tone}">${word}</span>`;
 }
 
-function typeBadge(t) {
-  const map = {
-    desktop: 'b-info',
-    server: 'b-acc',
-    hypervisor: 'b-pink',
-    network: 'b-warn',
-    firewall: 'b-crit'
-  };
-  return `<span class="badge ${map[t] || 'b-mute'}">${t || 'unknown'}</span>`;
-}
+const TYPES = { desktop: 'Workstation', server: 'Server', hypervisor: 'Hypervisor', network: 'Network device', firewall: 'Firewall' };
+function typeName(t) { return escapeHtml(TYPES[t] || t || 'Unknown'); }
 
-// ═══ EXPORT HELPERS ═══
-function downloadJSON(data, filename) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-}
-
+// Files to save
 function downloadCSV(rows, filename) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);
@@ -318,21 +279,36 @@ function downloadCSV(rows, filename) {
   a.click();
 }
 
-// ═══ INIT ═══
+// Init
 async function init() {
   setupAuthTabs();
   setupNavigation();
   document.getElementById('auth-form').addEventListener('submit', handleAuth);
 
-  // Modal backdrop click
   document.getElementById('modal').addEventListener('click', e => {
     if (e.target === e.currentTarget) closeModal();
   });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('modal').classList.contains('open')) closeModal();
+    else closeDetail();
+  });
 
-  const restored = await restoreSession();
-  if (!restored) {
-    document.getElementById('auth-username').focus();
-  }
+  // The tour walks through the overview, so it opens the demo account first when no inventory is open.
+  document.addEventListener('click', async e => {
+    const button = e.target.closest('[data-tour]');
+    if (!button) return;
+    if (!document.getElementById('app').classList.contains('active')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      await loginDemo();
+      button.click();
+    } else if (!document.getElementById('view-dashboard').classList.contains('active')) {
+      showView('dashboard');
+    }
+  }, true);
+
+  await restoreSession();
 }
 
 window.addEventListener('DOMContentLoaded', init);

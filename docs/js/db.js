@@ -1,6 +1,4 @@
-// ═══════════════════════════════════════
-// NetMap Database Layer (IndexedDB)
-// ═══════════════════════════════════════
+// NetMap: the inventory in IndexedDB, one store for each kind of record.
 
 const DB_NAME = 'netmap_db';
 const DB_VERSION = 1;
@@ -49,6 +47,16 @@ async function dbPut(storeName, obj) {
     const req = t.objectStore(storeName).put(obj);
     req.onsuccess = () => resolve(obj);
     req.onerror = () => reject(req.error);
+  });
+}
+
+// a whole list in one transaction, which is far quicker than one each
+async function dbEach(storeName, act) {
+  const t = await tx([storeName], 'readwrite');
+  return new Promise((resolve, reject) => {
+    t.oncomplete = () => resolve();
+    t.onerror = () => reject(t.error);
+    act(t.objectStore(storeName));
   });
 }
 
@@ -130,11 +138,11 @@ const DB = {
   async getOrgsByOwner(owner) { return dbAll('orgs', 'owner', owner); },
   async getOrg(id) { return dbGet('orgs', id); },
   async deleteOrg(id) {
-    // Cascade delete
+    // everything that belongs to it goes too
     const stores = ['devices', 'software', 'user_accts', 'credentials', 'subnets', 'scans', 'audit_log'];
     for (const s of stores) {
       const items = await dbAll(s, 'org_id', id);
-      for (const item of items) await dbDelete(s, item.id);
+      if (items.length) await dbEach(s, store => items.forEach(item => store.delete(item.id)));
     }
     await dbDelete('orgs', id);
   },
@@ -158,6 +166,11 @@ const DB = {
   },
 
   // Software
+  async addMany(storeName, prefix, list) {
+    list.forEach((x, i) => { if (!x.id) x.id = prefix + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 8); });
+    await dbEach(storeName, store => list.forEach(x => store.put(x)));
+    return list;
+  },
   async addSoftware(sw) {
     if (!sw.id) sw.id = 'sw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
     await dbPut('software', sw);

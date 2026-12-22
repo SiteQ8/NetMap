@@ -1,7 +1,4 @@
-// ═══════════════════════════════════════
-// NetMap Demo Seed Data
-// Builds a realistic 87-device inventory
-// ═══════════════════════════════════════
+// NetMap: the made up inventory of the demo account, 87 devices drawn at random from these lists.
 
 const OS_LIST = [
   { name: 'Windows 11 Pro', ver: '23H2', type: 'desktop', weight: 25 },
@@ -34,7 +31,7 @@ const DEPARTMENTS = ['Engineering', 'Finance', 'HR', 'Marketing', 'Sales', 'IT',
 const LOCATIONS = ['HQ Floor 1', 'HQ Floor 2', 'HQ Floor 3', 'Datacenter A', 'Datacenter B', 'Branch Kuwait City', 'Branch Hawally', 'Remote'];
 
 const FIRST_NAMES = ['Ahmad', 'Sara', 'Mohammed', 'Fatima', 'Ali', 'Layla', 'Omar', 'Noura', 'Hassan', 'Mariam', 'Youssef', 'Zainab', 'Khalid', 'Aisha', 'Ibrahim', 'Hala', 'Tariq', 'Rana', 'Waleed', 'Dana'];
-const LAST_NAMES = ['AlEnezi', 'AlSabah', 'AlKhaled', 'AlOtaibi', 'AlFarhan', 'AlRashid', 'AlMutairi', 'AlDosari', 'AlShammari', 'AlHarbi', 'AlQahtani', 'AlGhanim'];
+const LAST_NAMES = ['AlEnezi', 'AlSalem', 'AlKhaled', 'AlOtaibi', 'AlFarhan', 'AlRashid', 'AlMutairi', 'AlDosari', 'AlShammari', 'AlHarbi', 'AlQahtani', 'AlJasem'];
 
 const SOFTWARE_CATALOG_WIN = [
   { name: 'Microsoft Office 365', ver: '2402 (Build 17328.20184)', pub: 'Microsoft' },
@@ -140,16 +137,18 @@ async function seedDemoInventory(orgId) {
 
   // Credentials
   const creds = [
-    { org_id: orgId, name: 'AD Domain Admin', type: 'ssh', username: 'domain\\admin', encrypted: '***encrypted***', description: 'Used for Windows WMI discovery' },
-    { org_id: orgId, name: 'Linux Audit User', type: 'ssh', username: 'netmap-audit', encrypted: '***encrypted***', description: 'SSH key auth for Linux servers' },
-    { org_id: orgId, name: 'SNMP v2c Community', type: 'snmp', username: 'public', encrypted: '***encrypted***', description: 'Read-only SNMP for network devices' },
-    { org_id: orgId, name: 'VMware vCenter', type: 'api', username: 'administrator@vsphere.local', encrypted: '***encrypted***', description: 'ESXi host discovery' }
+    { org_id: orgId, name: 'AD Domain Admin', type: 'wmi', username: 'domain\\admin', encrypted: '', description: 'Used for Windows WMI discovery' },
+    { org_id: orgId, name: 'Linux Audit User', type: 'ssh', username: 'netmap-audit', encrypted: '', description: 'SSH key auth for Linux servers' },
+    { org_id: orgId, name: 'SNMP v2c Community', type: 'snmp', username: 'public', encrypted: '', description: 'Read-only SNMP for network devices' },
+    { org_id: orgId, name: 'VMware vCenter', type: 'api', username: 'administrator@vsphere.local', encrypted: '', description: 'ESXi host discovery' }
   ];
   for (const c of creds) await DB.addCredential(c);
 
   // Devices - build 87 diverse devices
   const TOTAL = 87;
   const devices = [];
+  const software = [];
+  const accounts = [];
   for (let i = 0; i < TOTAL; i++) {
     const os = weightedPick(OS_LIST);
     const dept = randPick(DEPARTMENTS);
@@ -237,7 +236,6 @@ async function seedDemoInventory(orgId) {
       discovered_by: randInt(0,1) ? 'Network Scan' : 'Agent'
     };
     devices.push(device);
-    await DB.addDevice(device);
 
     // Add software for this device
     let catalog;
@@ -251,7 +249,7 @@ async function seedDemoInventory(orgId) {
     const shuffled = [...catalog].sort(() => Math.random() - 0.5);
     for (let j = 0; j < swCount; j++) {
       const sw = shuffled[j];
-      await DB.addSoftware({
+      software.push({
         org_id: orgId,
         device_id: device.id,
         name: sw.name,
@@ -265,7 +263,7 @@ async function seedDemoInventory(orgId) {
     // Add user accounts on workstations/servers
     if (os.type === 'desktop' || os.type === 'server') {
       // Local admin
-      await DB.addUserAcct({
+      accounts.push({
         org_id: orgId,
         device_id: device.id,
         username: os.name.includes('Windows') ? 'Administrator' : 'root',
@@ -277,7 +275,7 @@ async function seedDemoInventory(orgId) {
       });
       // Assigned user (on workstations)
       if (os.type === 'desktop') {
-        await DB.addUserAcct({
+        accounts.push({
           org_id: orgId,
           device_id: device.id,
           username: (assignedFirst + '.' + assignedLast).toLowerCase(),
@@ -291,11 +289,15 @@ async function seedDemoInventory(orgId) {
     }
   }
 
+  await DB.addMany('devices', 'dev_', devices);
+  await DB.addMany('software', 'sw_', software);
+  await DB.addMany('user_accts', 'ua_', accounts);
+
   // Sample scans
   const scans = [
     {
       org_id: orgId,
-      name: 'Weekly Corporate LAN Scan',
+      name: 'Weekly scan of the office LAN',
       subnet: '10.10.1.0/24',
       credential_id: null,
       started_at: new Date(Date.now() - 86400000).toISOString(),
@@ -307,7 +309,7 @@ async function seedDemoInventory(orgId) {
     },
     {
       org_id: orgId,
-      name: 'Datacenter Discovery',
+      name: 'Data center scan',
       subnet: '10.10.2.0/24',
       credential_id: null,
       started_at: new Date(Date.now() - 3 * 86400000).toISOString(),
@@ -319,8 +321,8 @@ async function seedDemoInventory(orgId) {
     },
     {
       org_id: orgId,
-      name: 'Nightly Agent Check-in',
-      subnet: 'all',
+      name: 'Nightly agent check in',
+      subnet: 'All networks',
       credential_id: null,
       started_at: new Date(Date.now() - 12 * 3600000).toISOString(),
       completed_at: new Date(Date.now() - 12 * 3600000 + 180000).toISOString(),
@@ -333,9 +335,9 @@ async function seedDemoInventory(orgId) {
   for (const s of scans) await DB.addScan(s);
 
   // Audit log
-  await DB.log(orgId, 'org_created', 'Demo organization created and seeded with 87 devices');
-  await DB.log(orgId, 'scan_completed', 'Nightly Agent Check-in completed: 87 devices updated');
-  await DB.log(orgId, 'device_added', 'New device discovered: ws-fin-234');
+  await DB.log(orgId, 'org_created', 'Demo inventory created with 87 devices');
+  await DB.log(orgId, 'scan_completed', 'Nightly agent check in: 87 devices updated');
+  await DB.log(orgId, 'device_added', 'Found on the network: ws-fin-234');
 
   return devices;
 }
