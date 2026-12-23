@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NetMap: an inventory of every device on your network</title>
-<meta name="description" content="NetMap keeps an inventory of devices, the software on them, their accounts and their networks. It lives in your browser and is sent nowhere.">
+<title>NetMap | A register of your devices and who holds each one</title>
+<meta name="description" content="A register of your devices and who holds each one. It stays in your browser and is sent nowhere.">
 <link rel="icon" type="image/svg+xml" href="about/mark.svg">
 <link rel="stylesheet" href="css/style.css">
-<meta property="og:image" content="https://siteq8.github.io/NetMap/about/share.jpg">
+<meta property="og:image" content="https://siteq8.github.io/NetMap/about/share-en.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="about/guide.css">
 </head>
@@ -15,10 +15,9 @@
 
 <section class="auth-screen" id="auth-screen">
   <div class="auth-in">
-    <a class="brand" href="./"><img src="about/mark.svg" width="44" height="44" alt="">NetMap</a>
     <div>
-      <h1>An inventory of every device on your network</h1>
-      <p class="lead">Devices, the software on them, their accounts and their networks, with ready reports on what needs attention. It is kept in this browser and sent nowhere.</p>
+      <h1>NetMap</h1>
+      <p class="lead">A register of your devices and who holds each one. It stays in this browser.</p>
     </div>
     <button type="button" class="btn primary" onclick="loginDemo()">Open the demo account</button>
     <div class="auth-own">
@@ -35,12 +34,28 @@
       <p class="auth-error" id="auth-error" role="alert"></p>
     </div>
     <div class="auth-links">
-      <a class="link sq-l" href="about/"><span data-l="ar" lang="ar">عن الأداة</span><span data-l="en" lang="en">About</span></a>
+      <a class="link sq-l" href="about/"><span data-l="ar" lang="ar">كيف يعمل</span><span data-l="en" lang="en">How it works</span></a>
       <button type="button" class="link sq-l" data-tour><span data-l="ar" lang="ar">جولة</span><span data-l="en" lang="en">Tour</span></button>
       <a class="link" href="https://github.com/SiteQ8/NetMap">Code on GitHub</a>
     </div>
   </div>
-  <div class="auth-pic"><img src="about/shot-en.webp" width="1200" height="750" alt="The overview of the demo inventory: how many devices answer, what runs on them and which departments hold them"></div>
+  <div class="auth-pic" aria-hidden="true">
+    <table class="extract">
+      <thead><tr><th>Name</th><th>Model</th><th>Assigned to</th></tr></thead>
+      <tbody>
+        <tr><th>ws-eng-620</th><td>iMac 24&quot; M3</td><td>Youssef AlMutairi</td></tr>
+        <tr><th>ws-exe-907</th><td>EliteBook 840 G10</td><td>Ahmad AlRashid</td></tr>
+        <tr><th>ws-hr-537</th><td>ThinkPad T14 G4</td><td><span class="crit">nobody</span></td></tr>
+        <tr><th>ws-it-598</th><td>MacBook Air 15&quot; M2</td><td>Ibrahim AlOtaibi</td></tr>
+        <tr><th>ws-leg-640</th><td>Latitude 5540</td><td>Hala AlJasem</td></tr>
+        <tr><th>ws-mar-245</th><td>iMac 24&quot; M3</td><td>Waleed AlJasem</td></tr>
+        <tr><th>ws-ope-660</th><td>MacBook Pro 14&quot; M3</td><td>Fatima AlRashid</td></tr>
+        <tr><th>ws-sal-855</th><td>EliteDesk 800 G9</td><td>Dana AlMutairi</td></tr>
+        <tr><th>ws-sup-315</th><td>ThinkPad X1 Carbon G11</td><td>Khalid AlFarhan</td></tr>
+      </tbody>
+    </table>
+    <p>Nine lines of the demo register. The people in it are invented.</p>
+  </div>
 </section>
 
 <div class="app" id="app">
@@ -59,7 +74,7 @@
       <button type="button" class="nav-item" data-view="audit">Audit log</button>
     </nav>
     <div class="side-foot">
-      <a class="link sq-l" href="about/"><span data-l="ar" lang="ar">عن الأداة</span><span data-l="en" lang="en">About</span></a>
+      <a class="link sq-l" href="about/"><span data-l="ar" lang="ar">كيف يعمل</span><span data-l="en" lang="en">How it works</span></a>
       <button type="button" class="link sq-l" data-tour><span data-l="ar" lang="ar">جولة</span><span data-l="en" lang="en">Tour</span></button>
       <a class="link" href="https://github.com/SiteQ8/NetMap" title="NetMap on GitHub">Code</a>
       <button type="button" class="link" onclick="logout()">Sign out</button>
