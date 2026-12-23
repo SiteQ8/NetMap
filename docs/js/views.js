@@ -552,12 +552,22 @@ function openEditDeviceModal(id) {
     </div>`, 'lg');
 }
 
+// What a change replaced, for the audit log. Who had the device before is what gets asked for later
+function whatChanged(before, after) {
+  const words = { type: v => TYPES[v], status: v => (STATES[v] || [v])[0], assigned_to: v => v || 'nobody' };
+  return DEVICE_FIELDS.filter(([, key]) => String(before[key] || '') !== String(after[key] || '')).map(([, key, label]) => {
+    const word = v => (words[key] ? words[key](v) : v) || 'empty';
+    return `. ${label || { type: 'Kind', status: 'State' }[key]}: ${word(after[key])}, was ${word(before[key])}`;
+  }).join('');
+}
+
 async function saveEditDevice(id) {
   const d = await DB.getDevice(id);
   if (!d) return;
+  const before = { ...d };
   Object.assign(d, readDeviceForm());
   await DB.addDevice(d);
-  await DB.log(CURRENT_ORG.id, 'device_updated', d.name);
+  await DB.log(CURRENT_ORG.id, 'device_updated', d.name + whatChanged(before, d));
   await loadCurrentOrgData();
   closeModal();
   closeDetail();

@@ -27,7 +27,7 @@ There is no server. The inventory is a database in your own browser and nothing 
 | Networks | Name, range, VLAN and the number of devices in each |
 | Credentials | The accounts a real scan would need, by name and kind |
 | Reports | Offline devices, devices not seen for two weeks, systems at the end of support, warranties that are over or end within 90 days, workstations with no owner, missing serial numbers, small disks |
-| Audit log | Every change, when it was made and by which account |
+| Audit log | Every change, what it replaced, when it was made and by which account |
 
 You can add, change and delete devices, and record the software and the accounts on each. You can sort and filter the list, open one device to see all that is known about it, and save the devices, the software or any report as CSV.
 
